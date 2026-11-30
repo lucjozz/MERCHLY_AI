@@ -864,3 +864,34 @@ Blindaje de seguridad (`docs/013-Seguridad/09`):
 Estado:
 
 **Pedido por Daniel el 2026-11-24. Pendiente visto bueno del CTO; falta decidir si la verificación en dos pasos es obligatoria para administradores.**
+
+## DEC-041
+
+Fecha:
+
+2026-11-30
+
+Decisión:
+
+Confianza, principiantes, marketing listo y comunidad (`docs/004-Backend/06`), todo sin depender de claves de IA:
+
+1. **Confianza:**
+   * motivos y nivel de confianza de cada recomendación;
+   * historial de aciertos (aprobados → inventario → vendidos con margen) y botón "Agregar a mi inventario";
+   * página pública `/seguridad`.
+2. **Principiantes:**
+   * plan de compra inicial de riesgo bajo según el presupuesto (reglas fijas);
+   * glosario y guías cortas;
+   * checklist de primera venta en 7 pasos con el avance real.
+3. **Marketing:**
+   * tono local boliviano;
+   * quechua y aymara, con aviso de revisar con un hablante nativo;
+   * formatos de estado de WhatsApp, reel y post de Marketplace.
+4. **Comunidad:**
+   * código de referido (el premio llega con los planes pagos);
+   * precios en Bs y pago por QR anunciado;
+   * ranking anónimo de tendencias con k-anonimato (al menos 3 negocios), vía función `SECURITY DEFINER` que solo devuelve el agregado.
+
+Estado:
+
+**Pedido por Daniel el 2026-11-30. Pendiente visto bueno del CTO (montos de planes y premio de referidos).**
