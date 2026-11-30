@@ -14,7 +14,7 @@ este pendiente.
 """
 
 from app.models.producto_candidato import ProductoCandidato
-from app.schemas.marketing import IDIOMAS_ORIGINARIOS, CanalMarketing, CopyVariante, MarketingInput
+from app.schemas.marketing import CanalMarketing, CopyVariante, MarketingInput
 from app.services.proveedores.marketing_base import (
     ProveedorMarketing,
     ResultadoProveedorMarketing,
@@ -71,10 +71,6 @@ class ProveedorMarketingSimulado(ProveedorMarketing):
             "Resultado generado por el proveedor simulado "
             "(ProveedorMarketingSimulado); no usar en campañas reales."
         ]
-        if entrada.idioma_destino in IDIOMAS_ORIGINARIOS:
-            advertencias.append(
-                f"Texto en {IDIOMAS_ORIGINARIOS[entrada.idioma_destino]}: revisalo con un hablante nativo antes de publicarlo."
-            )
         productos_sin_evidencia = [
             producto.nombre_producto for producto in productos if not producto.fuentes_evidencia
         ]

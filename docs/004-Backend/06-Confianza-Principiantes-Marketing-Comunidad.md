@@ -80,7 +80,7 @@ Va en el panel de inicio hasta que se completa.
 ## 3. Marketing que sale listo
 
 * **Tono local boliviano**, cercano ("¡llegó, llegó!"), como opción de tono.
-* **Quechua (`qu`) y aymara (`ay`)** como idiomas de destino. La salida avisa siempre que conviene revisarla con un hablante nativo antes de publicar.
+* **Idiomas de las campañas: español (variante de México, la más usada) e inglés.** El backend rechaza cualquier otro idioma. (Quechua y aymara se propusieron y Daniel los descartó el 2026-11-30.)
 * **Formatos nuevos con reglas de largo y estructura en el prompt:**
   * **Estado de WhatsApp:** texto corto (hasta 140 caracteres) y llamado a la acción.
   * **Reel:** guion de 15 a 30 s con gancho en los primeros 3 s, escenas y texto en pantalla.

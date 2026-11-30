@@ -172,3 +172,16 @@ async def test_no_persiste_nada_en_la_sesion() -> None:
 
     session.add.assert_not_called()
     session.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("idioma, valido", [("es", True), ("EN", True), ("qu", False), ("ay", False), ("pt", False), ("esp", False)])
+def test_idiomas_permitidos_solo_espanol_e_ingles(idioma, valido) -> None:
+    """Pedido de Daniel (2026-11-30): las campañas solo en español (México) o inglés."""
+    from app.schemas.marketing import MarketingInput
+
+    datos = {"productos_candidato_ids": [uuid.uuid4()], "canales_objetivo": ["email"], "idioma_destino": idioma}
+    if valido:
+        assert MarketingInput(**datos).idioma_destino == idioma.lower()
+    else:
+        with pytest.raises(ValueError):
+            MarketingInput(**datos)

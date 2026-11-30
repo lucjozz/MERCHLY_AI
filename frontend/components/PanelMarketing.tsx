@@ -35,10 +35,9 @@ const TONOS: { valor: TonoMarketing; etiqueta: string }[] = [
   { valor: "local", etiqueta: "Local boliviano" },
 ];
 
-const IDIOMAS: { valor: "es" | "qu" | "ay"; etiqueta: string }[] = [
-  { valor: "es", etiqueta: "Español" },
-  { valor: "qu", etiqueta: "Quechua" },
-  { valor: "ay", etiqueta: "Aymara" },
+const IDIOMAS: { valor: "es" | "en"; etiqueta: string }[] = [
+  { valor: "es", etiqueta: "Español (México)" },
+  { valor: "en", etiqueta: "Inglés" },
 ];
 
 export default function PanelMarketing({
@@ -49,7 +48,7 @@ export default function PanelMarketing({
   const [productoId, setProductoId] = useState(productos[0]?.id ?? "");
   const [canales, setCanales] = useState<CanalMarketing[]>(["redes_sociales"]);
   const [tono, setTono] = useState<TonoMarketing>("neutral");
-  const [idioma, setIdioma] = useState<"es" | "qu" | "ay">("es");
+  const [idioma, setIdioma] = useState<"es" | "en">("es");
   const [generando, setGenerando] = useState(false);
   const [campana, setCampana] = useState<CampanaMarketing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,9 +178,6 @@ export default function PanelMarketing({
               </button>
             ))}
           </div>
-          {idioma !== "es" && (
-            <p className="mt-2 text-xs text-ambar">Antes de publicar, pedile a un hablante nativo que revise el texto.</p>
-          )}
         </fieldset>
 
         <button onClick={generar} disabled={generando} className={`mt-7 w-full py-3 sm:w-auto ${BOTON_PRIMARIO}`}>

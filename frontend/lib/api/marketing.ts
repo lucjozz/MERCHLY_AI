@@ -20,7 +20,7 @@ export async function generarCampanaMarketing(
   productoId: string,
   canales: CanalMarketing[] = ["email"],
   tono: TonoMarketing = "neutral",
-  idioma: "es" | "qu" | "ay" = "es"
+  idioma: "es" | "en" = "es"
 ): Promise<CampanaMarketing> {
   return fetchJson<CampanaMarketing>("/agentes/marketing", {
     method: "POST",

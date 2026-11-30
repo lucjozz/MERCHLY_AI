@@ -885,7 +885,7 @@ Confianza, principiantes, marketing listo y comunidad (`docs/004-Backend/06`), t
    * checklist de primera venta en 7 pasos con el avance real.
 3. **Marketing:**
    * tono local boliviano;
-   * quechua y aymara, con aviso de revisar con un hablante nativo;
+   * idiomas: español (variante de México) e inglés (quechua y aymara descartados por Daniel el 2026-11-30);
    * formatos de estado de WhatsApp, reel y post de Marketplace.
 4. **Comunidad:**
    * código de referido (el premio llega con los planes pagos);

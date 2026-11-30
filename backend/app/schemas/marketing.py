@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.base import EntradaEstricta
 
 _ISO_639_1 = re.compile(r"^[a-z]{2}$")
-# Idiomas originarios: la salida siempre avisa que conviene revisarla con un hablante nativo.
-IDIOMAS_ORIGINARIOS = {"qu": "quechua", "ay": "aymara"}
+# Idiomas de las campañas (pedido de Daniel, 2026-11-30): español (variante de México) e inglés.
+IDIOMAS_PERMITIDOS = {"es": "español (México)", "en": "inglés"}
 
 
 class CanalMarketing(str, Enum):
@@ -66,11 +66,8 @@ class MarketingInput(EntradaEstricta):
     def validar_idioma_destino(cls, valor: str) -> str:
         """Valida que sea un código ISO 639-1 (contrato, sección 2)."""
         valor_normalizado = valor.strip().lower()
-        if not _ISO_639_1.match(valor_normalizado):
-            raise ValueError(
-                "idioma_destino debe ser un código ISO 639-1 válido "
-                "(ej. 'es', 'en')."
-            )
+        if not _ISO_639_1.match(valor_normalizado) or valor_normalizado not in IDIOMAS_PERMITIDOS:
+            raise ValueError("idioma_destino tiene que ser 'es' (español) o 'en' (inglés).")
         return valor_normalizado
 
 
