@@ -127,3 +127,21 @@ def test_tablas_de_inventario_con_rls_forzado() -> None:
         assert c.execute("SELECT count(*) FROM inventario_fotos").fetchone()[0] == 0
         with pytest.raises(psycopg.Error):
             c.execute("DELETE FROM inventario_productos")  # el rol de la app no puede borrar productos
+
+
+async def test_catalogo_disenado_solo_publico_y_de_su_negocio(orgs, fabrica) -> None:
+    from app.services.catalogo.generar import generar, productos_para_catalogo
+
+    async with await _sesion(fabrica, orgs["a"]) as s:
+        await inventario.crear(s, orgs["a"], ProductoInventarioEntrada(nombre="Amoladora visible", precio_venta=Decimal("300"), stock=2, publicado=True))
+        await inventario.crear(s, orgs["a"], ProductoInventarioEntrada(nombre="Agotada visible", stock=0, publicado=True))
+        await inventario.crear(s, orgs["a"], ProductoInventarioEntrada(nombre="Secreto oculto", stock=3))
+        nombres = [p.nombre for p in await productos_para_catalogo(s, orgs["a"], "pdf", False)]
+        assert "Amoladora visible" in nombres and "Secreto oculto" not in nombres and "Agotada visible" not in nombres
+        con_agotados = await productos_para_catalogo(s, orgs["a"], "pdf", True)
+        assert any(p.nombre == "Agotada visible" and p.agotado for p in con_agotados)
+        datos, cantidad = await generar(s, orgs["a"], "post", False)
+        assert datos.startswith(b"\x89PNG") and 1 <= cantidad <= 4
+
+    async with await _sesion(fabrica, orgs["b"]) as s:  # B no ve los productos de A
+        assert await productos_para_catalogo(s, orgs["b"], "pdf", True) == []

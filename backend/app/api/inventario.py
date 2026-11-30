@@ -7,10 +7,20 @@ responsable de negocio. Todo cambio queda en la bitácora de auditoría.
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from openai import AsyncOpenAI
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db_session
-from app.core.dependencias import ROLES_BORRADO, TODOS_LOS_ROLES, contexto_peticion, requiere_rol
+from app.core.dependencias import (
+    ROLES_BORRADO,
+    TODOS_LOS_ROLES,
+    contexto_peticion,
+    requiere_rol,
+)
+from app.core.redis import get_redis_client
 from app.models.usuario import Usuario
 from app.schemas.inventario import (
     FotoEntrada,
@@ -27,8 +37,16 @@ from app.schemas.inventario import (
 )
 from app.services import inventario
 from app.services.auditoria import registrar_evento
+from app.services.catalogo.generar import TIPOS, generar
+from app.services.catalogo.importar import vista_previa_documento
 from app.services.imagenes import ImagenInvalidaError, decodificar_base64, recodificar
-from app.services.importar_inventario import MAX_BYTES_ARCHIVO, ArchivoInvalidoError, vista_previa
+from app.services.importar_inventario import (
+    MAX_BYTES_ARCHIVO,
+    ArchivoInvalidoError,
+    detectar_formato,
+    vista_previa,
+)
+from app.services.planes import modelo_para, plan_de_organizacion
 
 router = APIRouter(prefix="/inventario", tags=["inventario"])
 NO_ENCONTRADO = "No existe ese producto en tu inventario."
@@ -63,6 +81,37 @@ async def catalogo_publico(
     return await inventario.catalogo_publico(db_session, usuario.organizacion_id, buscar)
 
 
+CATALOGOS_POR_HORA = 30
+IMPORTACIONES_IA_POR_DIA = 20
+
+
+@router.get("/catalogo-diseno")
+async def catalogo_diseno(
+    formato: str = Query(default="pdf", pattern="^(pdf|historia|post)$"),
+    incluir_agotados: bool = Query(default=False),
+    db_session: AsyncSession = Depends(get_db_session),
+    redis: Redis = Depends(get_redis_client),
+    usuario: Usuario = Depends(requiere_rol(*TODOS_LOS_ROLES)),
+) -> Response:
+    """Catálogo diseñado (PDF A4, historia 1080×1920 o post 1080×1080) con la cara PÚBLICA del inventario."""
+    clave = f"catalogo:diseno:{usuario.organizacion_id}"
+    try:
+        await redis.set(clave, 0, ex=3600, nx=True)
+        if int(await redis.incr(clave)) > CATALOGOS_POR_HORA:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Generaste muchos catálogos en esta hora. Probá de nuevo en un rato.",
+                headers={"Retry-After": "600"},
+            )
+    except RedisError:
+        pass  # sin Redis no se frena el uso normal
+    contenido, cantidad = await generar(db_session, usuario.organizacion_id, formato, incluir_agotados)
+    return Response(
+        content=contenido, media_type=TIPOS[formato],
+        headers={"Cache-Control": "no-store", "X-Productos": str(cantidad)},
+    )
+
+
 @router.get("/fotos/{foto_id}")
 async def ver_foto(
     foto_id: uuid.UUID,
@@ -78,12 +127,42 @@ async def ver_foto(
 @router.post("/importar/vista-previa", response_model=ImportarVistaPrevia)
 async def importar_vista_previa(
     entrada: ImportarVistaPreviaEntrada,
-    _: Usuario = Depends(requiere_rol(*EDITORES)),
+    db_session: AsyncSession = Depends(get_db_session),
+    redis: Redis = Depends(get_redis_client),
+    usuario: Usuario = Depends(requiere_rol(*EDITORES)),
 ) -> ImportarVistaPrevia:
-    """Lee el archivo y devuelve lo que entendió. NO guarda nada."""
+    """Lee el archivo y devuelve lo que entendió. NO guarda nada.
+
+    Excel/CSV: sin IA. Word, PDF y fotos: con IA si hay clave (tope diario por negocio);
+    sin clave, Word y PDF con texto se leen por reglas.
+    """
     try:
         datos = decodificar_base64(entrada.contenido_base64, MAX_BYTES_ARCHIVO)
-        return vista_previa(entrada.nombre_archivo, datos)
+        formato = detectar_formato(entrada.nombre_archivo, datos)
+        if formato not in ("word", "pdf", "imagen"):
+            return vista_previa(entrada.nombre_archivo, datos)
+        cliente = modelo = None
+        settings = get_settings()
+        if settings.openai_api_key:
+            clave = f"importar:ia:{usuario.organizacion_id}"
+            try:
+                await redis.set(clave, 0, ex=86_400, nx=True)
+                if int(await redis.incr(clave)) > IMPORTACIONES_IA_POR_DIA:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="Llegaste al tope de importaciones con IA de hoy. Mañana podés seguir, o subí un Excel.",
+                        headers={"Retry-After": "3600"},
+                    )
+            except RedisError:
+                pass
+            cliente = AsyncOpenAI(api_key=settings.openai_api_key, timeout=90.0, max_retries=0)
+            modelo = modelo_para("marketing", await plan_de_organizacion(db_session, usuario.organizacion_id))
+        try:
+            return await vista_previa_documento(formato, datos, cliente, modelo)
+        except ArchivoInvalidoError:
+            raise
+        except Exception as error:  # la IA falló: se dice claro, sin detalles internos
+            raise ArchivoInvalidoError("La IA no pudo leer el archivo ahora. Probá en un rato o subí un Excel.") from error
     except (ImagenInvalidaError, ArchivoInvalidoError) as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
 

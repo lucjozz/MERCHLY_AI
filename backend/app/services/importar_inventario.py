@@ -1,8 +1,7 @@
 """Importar un catálogo existente: Excel y CSV (docs/007-Agentes/08, sección 3.3). Sin FastAPI.
 
 Determinístico (sin IA). Nunca guarda: devuelve una vista previa que el dueño
-revisa y confirma. Los otros formatos (PDF, Word, fotos) se leen con IA en la
-fase A2.
+revisa y confirma. PDF, Word y fotos: ``app/services/catalogo/importar.py``.
 
 Defensas: tope de tamaño y de filas, Excel abierto sin fórmulas ni macros
 (``read_only`` + ``data_only``), control del tamaño descomprimido del .xlsx
@@ -161,9 +160,6 @@ def detectar_formato(nombre_archivo: str, datos: bytes) -> str:
 
 
 MENSAJE_FORMATO = {
-    "pdf": "Los catálogos en PDF los va a leer la IA en la próxima versión. Por ahora subí un Excel (.xlsx) o un CSV.",
-    "word": "Los documentos de Word los va a leer la IA en la próxima versión. Por ahora subí un Excel (.xlsx) o un CSV.",
-    "imagen": "Las fotos de catálogos las va a leer la IA en la próxima versión. Por ahora subí un Excel (.xlsx) o un CSV.",
     "xls": "Ese es un Excel viejo (.xls). Abrilo y guardalo como .xlsx, o exportalo como CSV.",
     "desconocido": "No reconocemos ese archivo. Subí un Excel (.xlsx) o un CSV.",
 }
@@ -181,8 +177,15 @@ def vista_previa(nombre_archivo: str, datos: bytes) -> ImportarVistaPrevia:
         raise ArchivoInvalidoError("El archivo es demasiado grande (máximo 750 KB).")
     formato = detectar_formato(nombre_archivo, datos)
     if formato not in ("xlsx", "csv"):
+        if formato in ("word", "pdf", "imagen"):
+            raise ArchivoInvalidoError("Ese formato se lee con vista_previa_documento.")
         raise ArchivoInvalidoError(MENSAJE_FORMATO[formato])
     filas, sobrantes = _leer_xlsx(datos) if formato == "xlsx" else _leer_csv(datos)
+    return vista_previa_desde_filas(formato, filas, sobrantes)
+
+
+def vista_previa_desde_filas(formato: str, filas: list[list], sobrantes: int) -> ImportarVistaPrevia:
+    """Filas crudas (la primera es el encabezado) → vista previa. Lo usan Excel, CSV y las tablas de Word."""
     filas = [f for f in filas if any(c not in (None, "") for c in f)]
     if len(filas) < 2:
         raise ArchivoInvalidoError("El archivo no tiene filas de productos (la primera fila tiene que ser el encabezado).")

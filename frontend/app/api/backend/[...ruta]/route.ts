@@ -19,7 +19,7 @@ const PERMITIDAS: Record<string, RegExp[]> = {
     /^auth\/me$/,
     /^organizacion(\/uso)?$/,
     /^usuarios(\/invitaciones)?$/,
-    new RegExp(`^inventario(/${UUID}|/catalogo-publico|/fotos/${UUID})?$`),
+    new RegExp(`^inventario(/${UUID}|/catalogo-publico|/catalogo-diseno|/fotos/${UUID})?$`),
     new RegExp(`^atencion/(config|qr|zonas|conversaciones|pedidos|notificaciones)$`),
     new RegExp(`^atencion/(conversaciones/${UUID}|qr/${UUID}/imagen)$`),
   ],
@@ -102,7 +102,9 @@ async function reenviar(request: NextRequest, segmentos: string[]) {
   const tipo = respuesta.headers.get("content-type") ?? "application/json";
   salida.headers.set("Content-Type", tipo);
   // Las fotos se pueden cachear en el navegador de esa persona (privado); el resto, nunca.
-  salida.headers.set("Cache-Control", tipo.startsWith("image/") && respuesta.ok ? "private, max-age=3600" : "no-store");
+  // El catálogo diseñado cambia con cada producto: nunca se cachea.
+  const cacheable = tipo.startsWith("image/") && respuesta.ok && !ruta.startsWith("inventario/catalogo-diseno");
+  salida.headers.set("Cache-Control", cacheable ? "private, max-age=3600" : "no-store");
   const retry = respuesta.headers.get("retry-after");
   if (retry) salida.headers.set("Retry-After", retry);
   return salida;

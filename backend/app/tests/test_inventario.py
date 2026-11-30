@@ -159,9 +159,9 @@ def test_zip_bomb_se_rechaza() -> None:
 @pytest.mark.parametrize(
     "nombre, datos, mensaje",
     [
-        ("c.pdf", b"%PDF-1.7 ...", "PDF"),
+        ("c.pdf", b"%PDF-1.7 ...", "vista_previa_documento"),
         ("c.xls", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 50, "viejo"),
-        ("c.jpg", b"\xff\xd8\xff" + b"0" * 50, "fotos"),
+        ("c.jpg", b"\xff\xd8\xff" + b"0" * 50, "vista_previa_documento"),
     ],
 )
 def test_otros_formatos_dan_mensaje_claro(nombre, datos, mensaje) -> None:

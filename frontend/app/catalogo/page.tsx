@@ -3,6 +3,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Alerta from "@/components/ui/Alerta";
 import EmptyState from "@/components/ui/EmptyState";
 import CatalogoWhatsApp from "@/components/CatalogoWhatsApp";
+import DescargarCatalogo from "@/components/DescargarCatalogo";
 import { listarProductosCandidatos } from "@/lib/api/productos-candidatos";
 import { listarCatalogoPublico } from "@/lib/api/inventario";
 import { obtenerOrganizacion, type Organizacion } from "@/lib/api/organizacion";
@@ -76,6 +77,7 @@ export default async function Catalogo() {
           accion={{ href: "/inventario", texto: "Ir al inventario" }}
         />
       )}
+      {!error && origen === "inventario" && productos.length > 0 && <DescargarCatalogo />}
       {!error && productos.length > 0 && <CatalogoWhatsApp negocio={organizacion?.nombre ?? ""} simbolo={simbolo} productos={productos} />}
     </>
   );

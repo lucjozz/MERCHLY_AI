@@ -9,7 +9,7 @@ import { AlertTriangle, FileSpreadsheet, Loader2 } from "lucide-react";
 import Dialogo from "@/components/Dialogo";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from "@/components/ui/estilos";
 import type { ImportarVistaPrevia } from "@/lib/api/inventario";
-import { archivoABase64, confirmarImportacion, vistaPreviaImportacion } from "@/lib/api/inventario-acciones";
+import { achicarFoto, archivoABase64, confirmarImportacion, vistaPreviaImportacion } from "@/lib/api/inventario-acciones";
 import { formatearPrecioLocal } from "@/lib/moneda";
 
 const ETIQUETA_CAMPO: Record<string, string> = {
@@ -28,10 +28,13 @@ export default function ImportarInventario({ moneda, onCerrar }: { moneda: strin
     if (!archivo) return;
     setError(null);
     setVista(null);
-    if (archivo.size > MAX_BYTES) return setError("El archivo es demasiado grande (máximo 750 KB). Si tiene fotos adentro, guardalo sin fotos.");
+    const esFoto = archivo.type.startsWith("image/");
+    if (!esFoto && archivo.size > MAX_BYTES) return setError("El archivo es demasiado grande (máximo 750 KB). Si tiene fotos adentro, guardalo sin fotos.");
     setTrabajando(true);
     try {
-      const r = await vistaPreviaImportacion(archivo.name, await archivoABase64(archivo));
+      // Las fotos del celular pesan varios MB: se achican en el navegador antes de subirlas.
+      const base64 = esFoto ? (await achicarFoto(archivo)).split(",", 2)[1] : await archivoABase64(archivo);
+      const r = await vistaPreviaImportacion(esFoto ? "catalogo.jpg" : archivo.name, base64);
       setVista(r);
       setElegidas(Object.fromEntries(r.filas.map((f) => [f.fila, true])));
     } catch (err) {
@@ -70,7 +73,7 @@ export default function ImportarInventario({ moneda, onCerrar }: { moneda: strin
   return (
     <Dialogo
       titulo="Importar mi catálogo"
-      descripcion="Subí tu lista en Excel (.xlsx) o CSV. Antes de guardar vas a ver lo que entendimos y elegir qué entra."
+      descripcion="Subí tu lista en Excel, CSV, PDF, Word o una foto. Antes de guardar vas a ver lo que entendimos y elegir qué entra."
       onCerrar={() => onCerrar(false)}
       ancho="max-w-4xl"
     >
@@ -79,15 +82,15 @@ export default function ImportarInventario({ moneda, onCerrar }: { moneda: strin
           {trabajando ? <Loader2 className="h-8 w-8 animate-spin text-acento-claro" aria-hidden="true" /> : <FileSpreadsheet className="h-8 w-8 text-acento-claro" aria-hidden="true" />}
           <span className="font-medium text-texto">{trabajando ? "Leyendo el archivo…" : "Elegí el archivo"}</span>
           <span className="text-sm text-texto-2">La primera fila tiene que tener los títulos (por ejemplo: Producto, Precio, Stock).</span>
-          <span className="text-xs text-texto-3">PDF, Word y fotos de catálogos los va a leer la IA en la próxima versión.</span>
-          <input type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" disabled={trabajando} onChange={(e) => leer(e.target.files)} />
+          <span className="text-xs text-texto-3">También PDF, Word (.docx) y fotos de un catálogo impreso. Las fotos y los PDF escaneados los lee la IA.</span>
+          <input type="file" accept=".xlsx,.csv,.txt,.pdf,.docx,image/jpeg,image/png,image/webp,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={trabajando} onChange={(e) => leer(e.target.files)} />
         </label>
       )}
 
       {vista && (
         <>
           <p className="mb-3 text-sm text-texto-2">
-            Columnas que usamos:{" "}
+            {Object.values(vista.columnas).every((c) => !c) ? "Leímos el documento línea por línea: revisá cada producto." : "Columnas que usamos: "}
             {Object.entries(vista.columnas).filter(([, c]) => c).map(([campo, c]) => `${ETIQUETA_CAMPO[campo]} ← «${c}»`).join(" · ")}
           </p>
           {vista.descartadas > 0 && (

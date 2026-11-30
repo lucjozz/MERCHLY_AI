@@ -58,7 +58,7 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setModo({ tipo: "importar" })} className={BOTON_SECUNDARIO}>
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Importar Excel o CSV
+              Importar lista
             </button>
             <button type="button" onClick={() => setModo({ tipo: "nuevo" })} className={BOTON_PRIMARIO}>
               <Plus className="h-4 w-4" aria-hidden="true" />
