@@ -8,8 +8,9 @@ export const BOTON_SECUNDARIO =
 export const ENLACE =
   "inline-flex items-center gap-1.5 text-sm font-medium text-acento-claro transition-colors hover:text-texto";
 
+// text-base en el celular: con menos de 16 px, Safari de iPhone hace zoom solo al tocar el campo.
 export const CAMPO =
-  "w-full rounded-lg border border-borde-fuerte bg-fondo px-3 py-2.5 text-sm text-texto placeholder:text-texto-3 outline-none transition-colors focus:border-acento focus:ring-2 focus:ring-acento/30 disabled:opacity-50";
+  "w-full rounded-lg border border-borde-fuerte bg-fondo px-3 py-2.5 text-base sm:text-sm text-texto placeholder:text-texto-3 outline-none transition-colors focus:border-acento focus:ring-2 focus:ring-acento/30 disabled:opacity-50";
 
 export const ETIQUETA_CAMPO = "mb-2 block text-sm font-medium text-texto";
 

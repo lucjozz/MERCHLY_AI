@@ -81,7 +81,7 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
       ) : (
         <>
         {/* Celular: tarjetas (la tabla obligaba a deslizar de costado para ver stock, ganancia y "Editar"). */}
-        <ul className="space-y-3 md:hidden">
+        <ul className="space-y-3 lg:hidden">
           {productos.map((p) => {
             const margen = p.margen_unitario === null ? null : Number(p.margen_unitario);
             return (
@@ -96,10 +96,12 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-texto">{p.nombre}</p>
+                    <p className="break-words font-medium text-texto">{p.nombre}</p>
                     <p className="text-sm tabular-nums text-texto">{precio(p.precio_venta)}</p>
+                    <div className="mt-1">
+                      {p.publicado ? <Badge tono="verde" punto>Publicado</Badge> : <Badge tono="gris">Oculto</Badge>}
+                    </div>
                   </div>
-                  {p.publicado ? <Badge tono="verde" punto>Publicado</Badge> : <Badge tono="gris">Oculto</Badge>}
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-lg bg-fondo px-3 py-2">
@@ -124,7 +126,7 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
             );
           })}
         </ul>
-        <div className="hidden overflow-x-auto rounded-2xl border border-borde bg-superficie md:block">
+        <div className="hidden overflow-x-auto rounded-2xl border border-borde bg-superficie lg:block">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-borde text-left text-xs text-texto-2">

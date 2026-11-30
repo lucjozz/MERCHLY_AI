@@ -172,7 +172,7 @@ export default function Sidebar() {
       {/* Escritorio: barra lateral fija que se expande al pasar el mouse o con foco de teclado. */}
       <aside
         aria-label="Navegación principal"
-        className="group fixed left-0 top-0 z-40 hidden h-screen w-16 flex-col overflow-hidden border-r border-borde bg-fondo/95 px-3 py-5 backdrop-blur transition-[width] duration-300 ease-out hover:w-60 focus-within:w-60 hover:shadow-2xl hover:shadow-black/50 md:flex"
+        className="group fixed left-0 top-0 z-40 hidden h-dvh w-16 flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-r border-borde bg-fondo/95 px-3 py-5 backdrop-blur transition-[width] duration-300 ease-out hover:w-60 focus-within:w-60 hover:shadow-2xl hover:shadow-black/50 md:flex"
       >
         <div className="mb-8 px-1">
           <Logo />
