@@ -48,6 +48,10 @@ const FLUJO: ItemNav[] = [
   { href: "/catalogo", label: "Catálogo WhatsApp", icono: MessageCircle },
 ];
 
+/** Barra inferior en el celular: 4 accesos + "Más" (antes eran 10 en dos filas y tapaban la pantalla). */
+const MOVIL_PRINCIPAL = ["/", "/productos", "/inventario", "/atencion"];
+const CORTO: Record<string, string> = { "/atencion": "Atención" };
+
 const INTELIGENCIA: ItemNav[] = [
   { href: "/analytics", label: "Analytics", icono: BarChart3 },
   { href: "/agentes", label: "Agentes", icono: Bot },
@@ -158,7 +162,8 @@ export default function Sidebar() {
   // La pantalla de login ocupa toda la vista: sin navegación.
   if (["/login", "/invitacion", "/olvide", "/restablecer"].some((r) => pathname.startsWith(r))) return null;
 
-  const enMenuMas = [...INTELIGENCIA, ...CUENTA].some((i) =>
+  const principales = FLUJO.filter((i) => MOVIL_PRINCIPAL.includes(i.href));
+  const enMenuMas = [...FLUJO.filter((i) => !MOVIL_PRINCIPAL.includes(i.href)), ...INTELIGENCIA, ...CUENTA].some((i) =>
     estaActivo(pathname, i.href)
   );
 
@@ -188,7 +193,7 @@ export default function Sidebar() {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-borde bg-fondo/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {FLUJO.map((item) => {
+          {principales.map((item) => {
             const Icono = item.icono;
             const activo = estaActivo(pathname, item.href);
             return (
@@ -207,7 +212,7 @@ export default function Sidebar() {
                   >
                     <Icono className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  {item.corto ?? item.label}
+                  {item.corto ?? CORTO[item.href] ?? item.label}
                 </Link>
               </li>
             );

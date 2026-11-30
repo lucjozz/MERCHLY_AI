@@ -96,14 +96,17 @@ export default async function Dashboard() {
 
       {reporte && conversion && actividad && (
         <div className="space-y-8">
-          <RecorridoGuiado
-            investigaciones={actividad.total_investigaciones}
-            porRevisar={conversion.candidato}
-            aprobados={conversion.en_catalogo}
-            descartados={conversion.descartado}
-          />
-
-          <PrimeraVenta pasos={pasos} />
+          {/* Una sola guía a la vez: mientras falte la primera venta, la de 7 pasos (más completa). */}
+          {pasos.length > 0 && pasos.some((p) => !p.hecho) ? (
+            <PrimeraVenta pasos={pasos} />
+          ) : (
+            <RecorridoGuiado
+              investigaciones={actividad.total_investigaciones}
+              porRevisar={conversion.candidato}
+              aprobados={conversion.en_catalogo}
+              descartados={conversion.descartado}
+            />
+          )}
 
           <ProximasTemporadas temporadas={temporadas} />
 

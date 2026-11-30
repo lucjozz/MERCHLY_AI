@@ -29,7 +29,7 @@ export default function Metrica({
   const estilo = COLOR[color];
   return (
     <div
-      className="rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte animate-aparecer sm:p-5"
+      className="min-w-0 rounded-2xl border border-borde bg-superficie p-4 transition-colors hover:border-borde-fuerte animate-aparecer sm:p-5"
       style={{ animationDelay: `${retraso}ms` }}
     >
       <div className="flex items-center gap-2.5">
@@ -40,7 +40,10 @@ export default function Metrica({
         </span>
         <span className="text-xs font-medium text-texto-2 sm:text-sm">{etiqueta}</span>
       </div>
-      <p className={`mt-3 text-3xl font-bold tabular-nums tracking-tight ${estilo.texto}`}>
+      {/* Montos largos ("Bs 1.400,00") en letra más chica: en el celular se salían de la tarjeta. */}
+      <p
+        className={`mt-3 break-words font-bold tabular-nums tracking-tight ${String(valor).length > 7 ? "text-xl sm:text-2xl lg:text-3xl" : "text-3xl"} ${estilo.texto}`}
+      >
         {valor}
       </p>
       {detalle && <p className="mt-1 text-xs leading-relaxed text-texto-2">{detalle}</p>}

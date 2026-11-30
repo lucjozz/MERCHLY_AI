@@ -79,7 +79,52 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-borde bg-superficie">
+        <>
+        {/* Celular: tarjetas (la tabla obligaba a deslizar de costado para ver stock, ganancia y "Editar"). */}
+        <ul className="space-y-3 md:hidden">
+          {productos.map((p) => {
+            const margen = p.margen_unitario === null ? null : Number(p.margen_unitario);
+            return (
+              <li key={p.id} className="rounded-2xl border border-borde bg-superficie p-4">
+                <div className="flex items-start gap-3">
+                  {p.foto_ids[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- foto privada servida por el BFF con sesión
+                    <img src={urlFoto(p.foto_ids[0])} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-superficie-2 text-texto-3">
+                      <ImageOff className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-texto">{p.nombre}</p>
+                    <p className="text-sm tabular-nums text-texto">{precio(p.precio_venta)}</p>
+                  </div>
+                  {p.publicado ? <Badge tono="verde" punto>Publicado</Badge> : <Badge tono="gris">Oculto</Badge>}
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-lg bg-fondo px-3 py-2">
+                    <dt className="text-xs text-texto-2">Stock</dt>
+                    <dd className={`tabular-nums ${p.disponibles > 0 ? "text-texto" : "text-ambar"}`}>
+                      {p.stock}{p.stock_reservado > 0 ? ` (${p.stock_reservado} reservadas)` : ""}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg bg-fondo px-3 py-2">
+                    <dt className="text-xs text-texto-2">Ganancia por unidad</dt>
+                    <dd className={`tabular-nums ${margen === null ? "text-texto-3" : margen > 0 ? "text-verde" : "text-rojo"}`}>
+                      {margen === null ? "—" : precio(p.margen_unitario)}
+                    </dd>
+                  </div>
+                </dl>
+                {puedeEditar && (
+                  <button type="button" onClick={() => setModo({ tipo: "editar", producto: p })} className={`mt-3 w-full ${BOTON_SECUNDARIO}`}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" /> Editar
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-2xl border border-borde bg-superficie md:block">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-borde text-left text-xs text-texto-2">
@@ -148,6 +193,7 @@ export default function PanelInventario({ listado, moneda, puedeEditar, buscar }
             </tbody>
           </table>
         </div>
+        </>
       )}
       {listado.total > productos.length && (
         <p className="mt-3 text-xs text-texto-3">Mostrando {productos.length} de {listado.total}. Usá la búsqueda para encontrar el resto.</p>

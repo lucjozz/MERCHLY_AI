@@ -188,13 +188,13 @@ export default async function DetalleProducto({ params }: PageProps) {
         </div>
 
         {margen !== null && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-texto-2">
-            <TrendingUp className={`h-4 w-4 ${margen > 0 ? "text-verde" : "text-ambar"}`} aria-hidden="true" />
+          <p className="mt-3 text-sm leading-relaxed text-texto-2">
+            <TrendingUp className={`mr-1.5 inline h-4 w-4 align-[-3px] ${margen > 0 ? "text-verde" : "text-ambar"}`} aria-hidden="true" />
             Ganancia bruta estimada por unidad:{" "}
             <span className={`font-semibold ${margen > 0 ? "text-verde" : "text-ambar"}`}>
               {formatearMonto(margen, moneda)}
             </span>
-            <span className="text-texto-2">(antes de envío, impuestos y comisiones)</span>
+            {" "}<span className="text-texto-2">(antes de envío, impuestos y comisiones)</span>
           </p>
         )}
 

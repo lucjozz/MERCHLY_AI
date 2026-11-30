@@ -153,7 +153,8 @@ function Login() {
         </section>
 
         {/* Formulario (misma lógica de siempre) */}
-        <div className="animate-aparecer [animation-delay:150ms]">
+        {/* En el celular el formulario va primero: antes había que bajar toda la presentación para entrar. */}
+        <div className="order-first animate-aparecer [animation-delay:150ms] lg:order-none">
           <form
             onSubmit={entrar}
             className="mx-auto w-full max-w-md rounded-3xl border border-borde bg-superficie/90 p-6 shadow-2xl shadow-black/40 backdrop-blur sm:p-8"
