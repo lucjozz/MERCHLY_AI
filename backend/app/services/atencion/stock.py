@@ -13,7 +13,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.inventario import ItemCatalogoPublico
-from app.services.inventario import catalogo_publico
+from app.services.inventario import catalogo_publico, producto_publico
 
 PALABRAS_VACIAS = {
     "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas", "y", "o", "a", "en", "con", "para", "por",
@@ -76,4 +76,5 @@ async def listar(db_session: AsyncSession, organizacion_id: uuid.UUID, maximo: i
 async def por_id(
     db_session: AsyncSession, organizacion_id: uuid.UUID, producto_id: uuid.UUID
 ) -> ItemCatalogoPublico | None:
-    return next((p for p in await catalogo_publico(db_session, organizacion_id) if p.id == producto_id), None)
+    """Un solo producto PUBLICADO (antes cargaba el catálogo entero para encontrar uno)."""
+    return await producto_publico(db_session, organizacion_id, producto_id)

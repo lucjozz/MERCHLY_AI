@@ -12,6 +12,7 @@ import hashlib
 import io
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -46,6 +47,7 @@ class ProductoCatalogo:
     descripcion: str | None
     foto: bytes | None  # WebP ya re-codificado (viene del inventario)
     agotado: bool = False
+    imagen: Image.Image | None = None  # la foto ya decodificada y achicada (la llena _decodificar_fotos)
 
 
 @dataclass
@@ -98,7 +100,32 @@ def _cortar(draw: ImageDraw.ImageDraw, texto: str, fuente, ancho: int, lineas: i
     return salida
 
 
-def _foto(datos: bytes | None, ancho: int, alto: int, fondo: str, inicial: str) -> Image.Image:
+LADO_FOTO = 600  # más de lo que ocupa cada tarjeta: decodificar a tamaño completo era el 95 % del tiempo
+
+
+def _abrir_foto(datos: bytes | None) -> Image.Image | None:
+    if not datos:
+        return None
+    try:
+        with Image.open(io.BytesIO(datos)) as im:
+            im.draft("RGB", (LADO_FOTO, LADO_FOTO))
+            chica = im.convert("RGB")
+            chica.thumbnail((LADO_FOTO, LADO_FOTO))
+            return chica
+    except Exception:  # noqa: BLE001, S110 — una foto rota no tumba el catálogo
+        return None
+
+
+def _decodificar_fotos(productos: list[ProductoCatalogo]) -> None:
+    """Decodifica las fotos en paralelo (el decodificador libera el GIL)."""
+    with ThreadPoolExecutor(max_workers=4) as hilos:
+        for p, imagen in zip(productos, hilos.map(lambda x: _abrir_foto(x.foto), productos), strict=True):
+            p.imagen = imagen
+
+
+def _foto(datos: bytes | None, ancho: int, alto: int, fondo: str, inicial: str, imagen: Image.Image | None = None) -> Image.Image:
+    if imagen is not None:
+        return ImageOps.fit(imagen, (ancho, alto), Image.Resampling.LANCZOS)
     if datos:
         try:
             with Image.open(io.BytesIO(datos)) as im:
@@ -133,7 +160,7 @@ def _tarjeta(lienzo: Image.Image, caja: tuple[int, int, int, int], p: ProductoCa
     # El bloque de texto se reserva primero; la foto ocupa lo que sobra (así el precio nunca pisa el nombre).
     bloque = margen + 2 * paso_nombre + (2 * paso_desc if con_descripcion else 0) + margen // 2 + alto_precio + margen
     alto_foto = max(alto // 3, alto - bloque)
-    foto = _foto(p.foto, ancho, alto_foto, principal, p.nombre[:1])
+    foto = _foto(None if p.imagen is not None else p.foto, ancho, alto_foto, principal, p.nombre[:1], p.imagen)
     mascara = Image.new("L", (ancho, alto_foto), 0)
     ImageDraw.Draw(mascara).rounded_rectangle((0, 0, ancho, alto_foto + 28), radius=28, fill=255)
     lienzo.paste(foto, (x0, y0), mascara)
@@ -206,6 +233,7 @@ def renderizar(negocio: Negocio, productos: list[ProductoCatalogo], formato: str
     paleta, plantilla = _estilo(negocio.id)
     hoy = hoy or date.today()
     productos = productos[: MAX_PRODUCTOS[formato]]
+    _decodificar_fotos(productos)
     ancho, alto = TAMANOS[formato]
     pie = f"Precios sujetos a disponibilidad · {hoy.strftime('%d/%m/%Y')}"
 

@@ -11,6 +11,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.huella import a_bigint, huella
 from app.models.inventario import InventarioFoto, InventarioProducto
 from app.schemas.inventario import (
     FotoSalida,
@@ -135,6 +136,20 @@ async def catalogo_publico(
     return [vista_publica(p, fotos.get(p.id, [])) for p in productos]
 
 
+async def producto_publico(
+    db_session: AsyncSession, organizacion_id: uuid.UUID, producto_id: uuid.UUID
+) -> ItemCatalogoPublico | None:
+    p = (await db_session.execute(
+        select(InventarioProducto).where(
+            InventarioProducto.id == producto_id, *_vigentes(organizacion_id), InventarioProducto.publicado.is_(True)
+        )
+    )).scalar_one_or_none()
+    if p is None:
+        return None
+    fotos = await _fotos_por_producto(db_session, organizacion_id, [p.id])
+    return vista_publica(p, fotos.get(p.id, []))
+
+
 async def obtener(
     db_session: AsyncSession, organizacion_id: uuid.UUID, producto_id: uuid.UUID, para_actualizar: bool = False
 ) -> InventarioProducto | None:
@@ -238,6 +253,7 @@ async def agregar_foto(
     foto = InventarioFoto(
         id=uuid.uuid4(), organizacion_id=organizacion_id, producto_id=producto_id,
         orden=cantidad, tipo="image/webp", tamano=len(contenido), contenido=contenido,
+        huella=a_bigint(huella(contenido)),  # una sola vez: Visión compara números, no imágenes
     )
     salida = FotoSalida(id=foto.id, tamano=foto.tamano)  # antes del commit: después la fila queda vencida
     db_session.add(foto)

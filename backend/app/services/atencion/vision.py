@@ -9,19 +9,19 @@
 La foto del comprador NO se guarda: se usa solo para esta consulta.
 """
 
+import asyncio
 import base64
-import io
 import logging
 import uuid
 from dataclasses import dataclass
 
-from PIL import Image
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.inventario import InventarioFoto
 from app.schemas.inventario import ItemCatalogoPublico
+from app.services.huella import a_bigint, de_bigint, distancia, huella
 from app.services.inventario import catalogo_publico
 
 logger = logging.getLogger(__name__)
@@ -39,25 +39,6 @@ class Reconocimiento:
     por: str  # huella | ia | ninguno
 
 
-def huella(datos: bytes) -> int | None:
-    """dHash de 64 bits: resiste cambios de tamaño, compresión y brillo."""
-    try:
-        with Image.open(io.BytesIO(datos)) as im:
-            gris = im.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-    except Exception:  # noqa: BLE001 — una foto ilegible simplemente no se compara
-        return None
-    pixeles = list(gris.getdata())
-    bits = 0
-    for fila in range(8):
-        for col in range(8):
-            bits = (bits << 1) | int(pixeles[fila * 9 + col] > pixeles[fila * 9 + col + 1])
-    return bits
-
-
-def distancia(a: int, b: int) -> int:
-    return (a ^ b).bit_count()
-
-
 class _RespuestaVision(BaseModel):
     indice: int = Field(ge=-1, le=MAX_CANDIDATOS_IA - 1)  # -1 = ninguno
     confianza: str = Field(pattern="^(alta|media|baja)$")
@@ -71,17 +52,36 @@ PROMPT_VISION = (
 )
 
 
-async def _fotos_publicas(db: AsyncSession, org: uuid.UUID, productos: list[ItemCatalogoPublico]) -> list[tuple[ItemCatalogoPublico, bytes]]:
+async def _huellas_publicas(db: AsyncSession, org: uuid.UUID, productos: list[ItemCatalogoPublico]) -> list[tuple[ItemCatalogoPublico, uuid.UUID, int]]:
+    """(producto, foto_id, huella) SIN traer las imágenes. Las fotos viejas sin huella se completan una vez."""
     por_id = {p.id: p for p in productos if p.foto_ids}
     if not por_id:
         return []
-    filas = await db.execute(
-        select(InventarioFoto.producto_id, InventarioFoto.contenido)
+    filas = list(await db.execute(
+        select(InventarioFoto.producto_id, InventarioFoto.id, InventarioFoto.huella)
         .where(InventarioFoto.organizacion_id == org, InventarioFoto.producto_id.in_(list(por_id)))
         .order_by(InventarioFoto.orden)
         .limit(MAX_FOTOS)
-    )
-    return [(por_id[pid], contenido) for pid, contenido in filas]
+    ))
+    faltan = [fid for _, fid, h in filas if h is None]
+    calculadas: dict[uuid.UUID, int | None] = {}
+    if faltan:
+        for fid, contenido in await db.execute(select(InventarioFoto.id, InventarioFoto.contenido).where(InventarioFoto.id.in_(faltan))):
+            calculadas[fid] = await asyncio.to_thread(huella, contenido)
+            await db.execute(update(InventarioFoto).where(InventarioFoto.id == fid).values(huella=a_bigint(calculadas[fid])))
+        await db.flush()
+    salida = []
+    for pid, fid, h in filas:
+        valor = de_bigint(h) if h is not None else calculadas.get(fid)
+        if valor is not None:
+            salida.append((por_id[pid], fid, valor))
+    return salida
+
+
+async def _contenidos(db: AsyncSession, org: uuid.UUID, ids: list[uuid.UUID]) -> dict[uuid.UUID, bytes]:
+    filas = await db.execute(select(InventarioFoto.id, InventarioFoto.contenido)
+                             .where(InventarioFoto.organizacion_id == org, InventarioFoto.id.in_(ids)))
+    return dict(filas.all())
 
 
 async def _preguntar_ia(cliente, modelo: str, foto: bytes, candidatos: list[tuple[ItemCatalogoPublico, bytes]]):
@@ -100,26 +100,24 @@ async def _preguntar_ia(cliente, modelo: str, foto: bytes, candidatos: list[tupl
 async def reconocer(db: AsyncSession, org: uuid.UUID, foto: bytes, cliente=None, modelo: str | None = None) -> Reconocimiento:
     """``foto`` ya re-codificada (WebP limpio). ``cliente`` = AsyncOpenAI o None (sin IA)."""
     productos = [p for p in await catalogo_publico(db, org) if p.disponibles > 0 or p.foto_ids]
-    fotos = await _fotos_publicas(db, org, productos)
-    h = huella(foto)
-    medidos: list[tuple[int, ItemCatalogoPublico, bytes]] = []
+    h = await asyncio.to_thread(huella, foto)
+    medidos: list[tuple[int, ItemCatalogoPublico, uuid.UUID]] = []
     if h is not None:
-        for producto, datos in fotos:
-            hp = huella(datos)
-            if hp is not None:
-                medidos.append((distancia(h, hp), producto, datos))
-        medidos.sort(key=lambda m: m[0])
+        medidos = sorted(((distancia(h, hp), p, fid) for p, fid, hp in await _huellas_publicas(db, org, productos)),
+                         key=lambda m: m[0])
     if medidos and medidos[0][0] <= UMBRAL_ALTA:
         return Reconocimiento("alta", medidos[0][1], "huella")
 
     if cliente is not None and medidos:
-        candidatos, vistos = [], set()
-        for _, producto, datos in medidos:
+        elegidos, vistos = [], set()
+        for _, producto, fid in medidos:
             if producto.id not in vistos:
                 vistos.add(producto.id)
-                candidatos.append((producto, datos))
-            if len(candidatos) == MAX_CANDIDATOS_IA:
+                elegidos.append((producto, fid))
+            if len(elegidos) == MAX_CANDIDATOS_IA:
                 break
+        contenidos = await _contenidos(db, org, [fid for _, fid in elegidos])  # solo se traen 8 imágenes
+        candidatos = [(p, contenidos[fid]) for p, fid in elegidos if fid in contenidos]
         try:
             r = await _preguntar_ia(cliente, modelo, foto, candidatos)
         except Exception as error:  # noqa: BLE001 — si la IA falla se sigue con lo que hay

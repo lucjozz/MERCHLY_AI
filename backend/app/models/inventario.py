@@ -8,7 +8,7 @@ solo campos públicos; ver ``app/services/inventario.py::catalogo_publico``).
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, LargeBinary, Numeric, String, Text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Integer, LargeBinary, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -58,3 +58,4 @@ class InventarioFoto(DeOrganizacion, ConMarcaDeTiempo, Base):
     tipo: Mapped[str] = mapped_column(String(20), nullable=False, default="image/webp")
     tamano: Mapped[int] = mapped_column(Integer, nullable=False)
     contenido: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    huella: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # Visión (app/services/huella.py)

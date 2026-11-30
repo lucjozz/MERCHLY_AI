@@ -4,7 +4,8 @@ import io
 
 from PIL import Image, ImageDraw
 
-from app.services.atencion.vision import UMBRAL_ALTA, distancia, huella
+from app.services.atencion.vision import UMBRAL_ALTA
+from app.services.huella import a_bigint, de_bigint, distancia, huella
 
 
 def _img(color_barra: str, tamano: int = 300, formato: str = "PNG") -> bytes:
@@ -32,3 +33,9 @@ def test_imagen_distinta_esta_lejos() -> None:
 
 def test_basura_no_rompe() -> None:
     assert huella(b"no es una imagen") is None
+
+
+def test_huella_entra_en_bigint_y_vuelve_igual() -> None:
+    for valor in (0, 1, (1 << 63) - 1, 1 << 63, (1 << 64) - 1):
+        guardado = a_bigint(valor)
+        assert -(1 << 63) <= guardado < (1 << 63) and de_bigint(guardado) == valor
