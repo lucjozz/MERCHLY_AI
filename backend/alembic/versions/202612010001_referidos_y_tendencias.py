@@ -65,11 +65,11 @@ def upgrade() -> None:
         f"""
         CREATE OR REPLACE FUNCTION tendencias_anonimas(p_mercado text, p_dias integer, p_minimo integer)
         RETURNS TABLE (categoria text, puesto integer)
-        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
             SELECT categoria, (row_number() OVER (ORDER BY negocios DESC, categoria))::integer AS puesto
             FROM (
                 SELECT lower(trim(pc.categoria)) AS categoria, count(DISTINCT pc.organizacion_id) AS negocios
-                FROM productos_candidatos pc
+                FROM public.productos_candidatos pc
                 WHERE pc.mercado_objetivo = upper(p_mercado)
                   AND pc.creado_en > now() - make_interval(days => least(greatest(p_dias, 1), 90))
                   AND pc.eliminado_en IS NULL
@@ -82,7 +82,11 @@ def upgrade() -> None:
         ALTER FUNCTION tendencias_anonimas(text, integer, integer) OWNER TO {ROL_AGREGADOS};
         REVOKE ALL ON FUNCTION tendencias_anonimas(text, integer, integer) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION tendencias_anonimas(text, integer, integer) TO {ROL_APP};
-        """
+        -- La app no necesita tablas temporales: sin ellas no puede "tapar" una tabla real dentro de
+        -- una función SECURITY DEFINER (ataque clásico de search_path).
+        REVOKE TEMPORARY ON DATABASE {{base}} FROM PUBLIC;
+        REVOKE TEMPORARY ON DATABASE {{base}} FROM {ROL_APP};
+        """.replace("{base}", op.get_bind().execute(sa.text("SELECT current_database()")).scalar_one())
     )
 
 

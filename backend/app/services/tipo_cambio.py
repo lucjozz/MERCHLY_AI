@@ -95,7 +95,7 @@ async def obtener_tipo_cambio(redis: Redis, cliente: httpx.AsyncClient | None = 
             try:  # caché corta del último valor: las próximas pantallas no esperan otra vez
                 await redis.set(CLAVE_CACHE, json.dumps(asdict(tc)), ex=TTL_FALLA_SEGUNDOS)
             except Exception:  # noqa: BLE001
-                pass
+                logger.warning("No se pudo guardar la caché corta del tipo de cambio")
             return tc
         raise TipoCambioNoDisponibleError() from error
 
