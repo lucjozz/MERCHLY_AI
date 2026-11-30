@@ -43,7 +43,7 @@ class ProductoCandidatoResumen(BaseModel):
     def _contar_fuentes(cls, datos):
         if not isinstance(datos, dict) and hasattr(datos, "fuentes_evidencia"):
             return {**{c: getattr(datos, c, None) for c in cls.model_fields if c != "cantidad_fuentes" and hasattr(datos, c)},
-                    "cantidad_fuentes": len(getattr(datos, "fuentes_evidencia") or [])}
+                    "cantidad_fuentes": len(datos.fuentes_evidencia or [])}
         return datos
 
 

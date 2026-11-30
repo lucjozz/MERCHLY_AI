@@ -60,7 +60,7 @@ class LimitesLogin:
         """0 si puede intentar; si no, los segundos que faltan (Retry-After)."""
         claves = self._claves(email, ip)
         valores = [int(v or 0) for v in await self.redis.mget(*claves)]
-        for clave, fallos, maximo in zip(claves, valores, (self.max_email_ip, self.max_ip, self.max_email)):
+        for clave, fallos, maximo in zip(claves, valores, (self.max_email_ip, self.max_ip, self.max_email), strict=True):
             if fallos >= maximo:
                 return await _ttl(self.redis, clave, self.ventana)
         return 0

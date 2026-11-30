@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.atencion import Pedido
@@ -118,11 +119,17 @@ async def tendencias(db: AsyncSession, mercado: str, dias: int = 7) -> list[dict
 
 async def referidos(db: AsyncSession, org: uuid.UUID) -> dict:
     organizacion = await db.get(Organizacion, org)
-    if organizacion.codigo_referido is None:
-        organizacion.codigo_referido = generar_codigo_referido()
-        await db.commit()
+    codigo = organizacion.codigo_referido
+    if codigo is None:
+        organizacion.codigo_referido = codigo = generar_codigo_referido()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Dos pedidos a la vez: gana el primero y se usa su código (sin error 500).
+            await db.rollback()
+            codigo = await db.scalar(select(Organizacion.codigo_referido).where(Organizacion.id == org))
     sumados = await db.scalar(select(func.count()).select_from(Organizacion).where(Organizacion.referida_por == org)) or 0
-    return {"codigo": organizacion.codigo_referido, "negocios_sumados": sumados}
+    return {"codigo": codigo, "negocios_sumados": sumados}
 
 
 async def organizacion_por_codigo(db: AsyncSession, codigo: str | None) -> uuid.UUID | None:
