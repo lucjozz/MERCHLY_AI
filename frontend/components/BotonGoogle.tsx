@@ -58,6 +58,12 @@ interface BotonGoogleProps {
 }
 
 export default function BotonGoogle({ onSesion }: BotonGoogleProps) {
+  // Por ref: si el efecto dependiera de onSesion, se re-dibujaba el botón de Google en
+  // cada render de la página (cada tecla en el login) y el inicio se volvía lento.
+  const onSesionRef = useRef(onSesion);
+  useEffect(() => {
+    onSesionRef.current = onSesion;
+  }, [onSesion]);
   const contenedor = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
@@ -86,7 +92,7 @@ export default function BotonGoogle({ onSesion }: BotonGoogleProps) {
           );
         }
         const cuerpo = await r.json().catch(() => ({}));
-        onSesion(cuerpo?.requiere_2fa === true);
+        onSesionRef.current(cuerpo?.requiere_2fa === true);
       } catch (e) {
         setError(e instanceof Error ? e.message : MENSAJE_SIN_CONEXION);
         setEntrando(false);
@@ -121,7 +127,7 @@ export default function BotonGoogle({ onSesion }: BotonGoogleProps) {
     return () => {
       cancelado = true;
     };
-  }, [onSesion]);
+  }, []);
 
   if (!CLIENT_ID) return null;
 

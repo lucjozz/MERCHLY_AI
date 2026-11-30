@@ -4,6 +4,7 @@ Todas las respuestas de /auth llevan ``Cache-Control: no-store`` (lo pone
 el middleware de headers de seguridad).
 """
 
+import asyncio
 import logging
 import time
 
@@ -39,6 +40,7 @@ from app.schemas.auth import (
 )
 from app.services.autenticacion import (
     RefreshInvalidoError,
+    RegistroCerradoError,
     Sesion,
     autenticar_usuario,
     cerrar_todas_las_sesiones,
@@ -85,10 +87,18 @@ async def _sesion_o_desafio(db_session: AsyncSession, redis: Redis, usuario: Usu
     return _a_output(await emitir_sesion(db_session, usuario))
 
 
+_TAREAS_DE_FONDO: set = set()
+
+
 async def _avisar_admin(usuario: Usuario, request: Request) -> None:
+    """En segundo plano: el login no espera la consulta ni el email del aviso."""
     if usuario.rol == "admin_principal":
         contexto = contexto_peticion(request)
-        await avisar_si_ip_nueva(usuario.id, usuario.organizacion_id, usuario.email, contexto["ip"], contexto["user_agent"])
+        tarea = asyncio.create_task(
+            avisar_si_ip_nueva(usuario.id, usuario.organizacion_id, usuario.email, contexto["ip"], contexto["user_agent"])
+        )
+        _TAREAS_DE_FONDO.add(tarea)  # referencia fuerte: si no, la tarea puede cancelarse sola
+        tarea.add_done_callback(_TAREAS_DE_FONDO.discard)
 
 
 def _limites(redis: Redis) -> LimitesLogin:
@@ -204,7 +214,13 @@ async def login_google(
     existia = await db_session.scalar(
         select(Usuario.id).where(or_(Usuario.google_sub == identidad.sub, Usuario.email == identidad.email.strip().lower()))
     )
-    usuario = await usuario_desde_google(db_session, identidad.sub, identidad.email, identidad.nombre)
+    try:
+        usuario = await usuario_desde_google(db_session, identidad.sub, identidad.email, identidad.nombre)
+    except RegistroCerradoError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Por ahora MERCHLY AI funciona por invitación. Pedile a quien administra tu negocio que te invite.",
+        )
     if usuario is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No se pudo validar tu cuenta de Google.")
     if usuario.totp_activado:

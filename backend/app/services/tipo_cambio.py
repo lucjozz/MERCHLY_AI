@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 CLAVE_CACHE = "tipo_cambio:usd_bob"
 CLAVE_ULTIMO = "tipo_cambio:usd_bob:ultimo"
 TTL_CACHE_SEGUNDOS = 3600
+TTL_FALLA_SEGUNDOS = 600  # si la fuente falla, no reintentar en cada pedido (cada pantalla esperaba el timeout)
 MAX_BYTES_RESPUESTA = 64 * 1024
 RANGO_VALIDO = (1.0, 1000.0)  # Bs por dólar; fuera de esto es un dato roto
 
@@ -59,7 +60,7 @@ def _interpretar(datos: dict) -> TipoCambio:
 async def _consultar_fuente(cliente: httpx.AsyncClient | None = None) -> TipoCambio:
     url = get_settings().tipo_cambio_url
     propio = cliente is None
-    cliente = cliente or httpx.AsyncClient(timeout=5.0, follow_redirects=False)
+    cliente = cliente or httpx.AsyncClient(timeout=3.0, follow_redirects=False)
     try:
         respuesta = await cliente.get(url, headers={"User-Agent": "MERCHLY-AI/1.0 (tipo de cambio)"})
         respuesta.raise_for_status()
@@ -91,6 +92,10 @@ async def obtener_tipo_cambio(redis: Redis, cliente: httpx.AsyncClient | None = 
         if ultimo:
             tc = TipoCambio(**json.loads(ultimo))
             tc.desactualizado = True
+            try:  # caché corta del último valor: las próximas pantallas no esperan otra vez
+                await redis.set(CLAVE_CACHE, json.dumps(asdict(tc)), ex=TTL_FALLA_SEGUNDOS)
+            except Exception:  # noqa: BLE001
+                pass
             return tc
         raise TipoCambioNoDisponibleError() from error
 

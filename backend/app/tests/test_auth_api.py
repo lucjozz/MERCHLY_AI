@@ -245,3 +245,19 @@ def test_login_registra_eventos_sin_datos_sensibles(redis_falso, eventos_auditor
     assert fallido.usuario_id is None and "email_hash" in fallido.detalle
     assert "test@merchly.ai" not in str(fallido.detalle) and PASSWORD not in str([e.detalle for e in eventos_auditoria])
 
+
+
+async def test_registro_cerrado_no_crea_negocios(monkeypatch) -> None:
+    """Con REGISTRO_ABIERTO=false, una cuenta de Google desconocida no crea un negocio."""
+    from app.core.config import get_settings
+    from app.services.autenticacion import RegistroCerradoError, usuario_desde_google
+
+    monkeypatch.setattr(get_settings(), "registro_abierto", False)
+    sesion = AsyncMock()
+    vacio = MagicMock()
+    vacio.scalar_one_or_none.return_value = None
+    sesion.execute = AsyncMock(return_value=vacio)
+    sesion.add = MagicMock()
+    with pytest.raises(RegistroCerradoError):
+        await usuario_desde_google(sesion, "sub-nuevo", "desconocido@gmail.com", "X")
+    sesion.add.assert_not_called()

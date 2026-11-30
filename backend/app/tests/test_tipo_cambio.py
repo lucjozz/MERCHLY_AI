@@ -66,3 +66,13 @@ async def test_rechaza_valores_absurdos(valor) -> None:
 
 def test_endpoint_exige_sesion() -> None:
     assert TestClient(app).get("/tipo-cambio").status_code == 401
+
+
+async def test_si_la_fuente_falla_no_reintenta_en_cada_pantalla() -> None:
+    """Antes, con la fuente caída, cada pantalla esperaba el timeout. Ahora se guarda el último valor 10 min."""
+    redis, llamadas = RedisTexto(), []
+    await obtener_tipo_cambio(redis, _cliente(httpx.Response(200, json=BCB_OK)))
+    redis.datos.pop("tipo_cambio:usd_bob")
+    await obtener_tipo_cambio(redis, _cliente(httpx.ConnectError("caído"), llamadas))
+    otra = await obtener_tipo_cambio(redis, _cliente(httpx.ConnectError("caído"), llamadas))
+    assert otra.desactualizado is True and len(llamadas) == 1  # la segunda no volvió a consultar

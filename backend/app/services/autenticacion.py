@@ -180,6 +180,10 @@ async def cerrar_todas_las_sesiones(db_session: AsyncSession, usuario: Usuario) 
     await db_session.commit()
 
 
+class RegistroCerradoError(Exception):
+    """El registro está cerrado (REGISTRO_ABIERTO=false): solo entran cuentas existentes o invitadas."""
+
+
 async def usuario_desde_google(
     db_session: AsyncSession, google_sub: str, email: str, nombre: str
 ) -> Usuario | None:
@@ -206,6 +210,8 @@ async def usuario_desde_google(
                 return None  # el email está vinculado a OTRA cuenta de Google
             usuario.google_sub = google_sub
         else:
+            if not get_settings().registro_abierto:
+                raise RegistroCerradoError()
             nombre_limpio = (nombre or email.split("@")[0]).strip()[:120] or "Usuario"
             organizacion = Organizacion(id=uuid.uuid4(), nombre=f"Negocio de {nombre_limpio}"[:120])
             db_session.add(organizacion)

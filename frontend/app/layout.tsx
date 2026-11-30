@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Sidebar from "@/components/Sidebar";
 import BotonSoporte from "@/components/BotonSoporte";
 import ReverificacionGlobal from "@/components/ReverificacionGlobal";
+import { Suspense } from "react";
 import IndicadorDolar from "@/components/IndicadorDolar";
 import "./globals.css";
 
@@ -52,7 +53,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           className="min-w-0 flex-1 pb-24 md:ml-16 md:pb-0"
         >
           <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 md:py-10 lg:px-10">
-            <IndicadorDolar />
+            {/* Suspense: si el BCB tarda, la pantalla se muestra igual y el dólar aparece después. */}
+            <Suspense fallback={<div className="mb-4 h-7" aria-hidden="true" />}>
+              <IndicadorDolar />
+            </Suspense>
             {children}
           </div>
         </main>

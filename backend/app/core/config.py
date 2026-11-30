@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     planes_con_atencion: str = "beta,emprendedor,negocio"
 
     google_client_id: str | None = None
+    # true: cualquier cuenta de Google puede crear SU negocio (aislado de los demás).
+    # false: solo entran quienes ya tienen cuenta o fueron invitados (beta cerrada).
+    registro_abierto: bool = True
 
     # Cifrado de secretos en la base (TOTP, tokens de canales). 32 bytes en base64.
     # Obligatoria en producción; en local se deriva del JWT si falta.

@@ -55,6 +55,11 @@ function Login() {
     router.refresh();
   }, [router, parametros]);
 
+  const alEntrarConGoogle = useCallback(
+    (requiere2fa: boolean) => (requiere2fa ? setPideCodigo(true) : irAlDestino()),
+    [irAlDestino]
+  );
+
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -240,9 +245,7 @@ function Login() {
             </button>
 
             {/* El botón de Google no envía este formulario: abre su propia ventana. */}
-            {!pideCodigo && (
-              <BotonGoogle onSesion={(requiere2fa) => (requiere2fa ? setPideCodigo(true) : irAlDestino())} />
-            )}
+            {!pideCodigo && <BotonGoogle onSesion={alEntrarConGoogle} />}
           </form>
         </div>
       </div>
