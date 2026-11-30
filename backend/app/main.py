@@ -35,7 +35,7 @@ from app.api.tipo_cambio import router as tipo_cambio_router
 from app.api.usuarios import router as usuarios_router
 from app.core.config import get_settings
 from app.core.limite_peticiones import LimiteDePeticionesMiddleware
-from app.core.middleware import HeadersDeSeguridadMiddleware, LimiteDeBodyMiddleware
+from app.core.middleware import HeadersDeSeguridadMiddleware, LimiteDeBodyMiddleware, RecortarUrlEnLogs
 
 settings = get_settings()
 
@@ -44,6 +44,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("merchly")
+logging.getLogger("uvicorn.access").addFilter(RecortarUrlEnLogs())
 
 
 class ConfiguracionInseguraError(RuntimeError):

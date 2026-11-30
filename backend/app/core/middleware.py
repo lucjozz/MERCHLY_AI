@@ -5,6 +5,7 @@ respuestas en streaming.
 """
 
 import json
+import logging
 import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -59,6 +60,20 @@ class HeadersDeSeguridadMiddleware:
         await self.app(scope, receive, _send)
 
 
+MAX_URL_BYTES = 4096
+
+
+class RecortarUrlEnLogs(logging.Filter):
+    """El log de accesos de uvicorn guarda la URL completa: una URL de 1 MB por pedido llenaría
+    el disco y los logs. Se recorta a 300 caracteres (el pedido igual se rechaza con 414)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and len(args[2]) > 300:
+            record.args = (*args[:2], args[2][:300] + "…[recortada]", *args[3:])
+        return True
+
+
 class LimiteDeBodyMiddleware:
     """Rechaza con 413 los bodies de más de ``max_bytes`` (también chunked)."""
 
@@ -80,6 +95,13 @@ class LimiteDeBodyMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
+            return
+
+        if len(scope.get("raw_path") or b"") + len(scope.get("query_string") or b"") > MAX_URL_BYTES:
+            cuerpo = json.dumps({"detail": "La dirección es demasiado larga."}).encode()
+            await send({"type": "http.response.start", "status": 414,
+                        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(cuerpo)).encode())]})
+            await send({"type": "http.response.body", "body": cuerpo})
             return
 
         for clave, valor in scope.get("headers", []):

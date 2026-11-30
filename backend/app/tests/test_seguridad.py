@@ -469,3 +469,18 @@ def test_acciones_de_admin_exigen_reverificacion(metodo, ruta, body) -> None:
     client = TestClient(app, raise_server_exceptions=False)
     r = client.request(metodo, ruta, json=body) if body is not None else client.request(metodo, ruta)
     assert r.status_code == 403 and r.json()["detail"] == REAUTENTICACION_REQUERIDA, ruta
+
+
+def test_url_gigante_414_y_log_recortado() -> None:
+    import logging
+
+    from fastapi.testclient import TestClient
+
+    from app.core.middleware import RecortarUrlEnLogs
+
+    r = TestClient(app).get("/inventario?buscar=" + "a" * 6000)
+    assert r.status_code == 414
+    registro = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                                 ("1.2.3.4", "GET", "/x?b=" + "a" * 5000, "1.1", 414), None)
+    RecortarUrlEnLogs().filter(registro)
+    assert len(registro.getMessage()) < 400
