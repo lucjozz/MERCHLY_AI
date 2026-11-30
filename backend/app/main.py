@@ -26,6 +26,8 @@ from app.api.marketing import router as marketing_router
 from app.api.organizacion import router as organizacion_router
 from app.api.productos_candidatos import router as productos_candidatos_router
 from app.api.atencion import router as atencion_router
+from app.api.canales import router as canales_router
+from app.api.canales import webhooks as webhooks_router
 from app.api.crecimiento import router as crecimiento_router
 from app.api.inventario import router as inventario_router
 from app.api.temporadas import router as temporadas_router
@@ -132,5 +134,7 @@ app.include_router(tipo_cambio_router)
 app.include_router(temporadas_router)
 app.include_router(inventario_router)
 app.include_router(atencion_router)
+app.include_router(canales_router)
+app.include_router(webhooks_router)
 app.include_router(crecimiento_router)
 app.include_router(auditoria_router)

@@ -36,6 +36,7 @@ const RUTAS_PUBLICAS = [
   "/api/auth/aceptar-invitacion",
   "/api/auth/olvide-password",
   "/api/auth/restablecer-password",
+  "/api/webhooks/meta", // Meta no tiene sesión: el backend exige la firma X-Hub-Signature-256
 ];
 
 function esPublica(ruta: string): boolean {

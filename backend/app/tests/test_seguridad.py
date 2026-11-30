@@ -424,6 +424,7 @@ def test_rutas_publicas_son_solo_las_esperadas() -> None:
         "/health", "/health/ready", "/auth/login", "/auth/refresh", "/auth/google", "/auth/aceptar-invitacion",
         "/auth/olvide-password", "/auth/restablecer-password",
         "/auth/2fa/verificar",  # segundo paso del login: todavía no hay sesión (protegida por el desafío)
+        "/webhooks/meta",  # Meta no tiene sesión: lo protege la firma X-Hub-Signature-256 (test_canales.py)
     }
     publicas = set()
     rutas = []

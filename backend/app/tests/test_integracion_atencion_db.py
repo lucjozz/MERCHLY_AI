@@ -45,7 +45,7 @@ def mundo():
     yield {"a": a, "b": b, "vendedor": vendedor}
     with psycopg.connect(URLS[0], autocommit=True) as c:
         ids = [a, b]
-        for tabla in ("notificaciones", "pedidos", "mensajes", "conversaciones", "zonas_envio", "qr_pagos", "atencion_config",
+        for tabla in ("canales_conectados", "notificaciones", "pedidos", "mensajes", "conversaciones", "zonas_envio", "qr_pagos", "atencion_config",
                       "inventario_fotos", "inventario_productos", "eventos_auditoria"):
             c.execute(f"DELETE FROM {tabla} WHERE organizacion_id = ANY(%s)", (ids,))  # noqa: S608 - nombres fijos
         c.execute("DELETE FROM usuarios WHERE organizacion_id = ANY(%s)", (ids,))
@@ -68,7 +68,7 @@ async def _sesion(fabrica, org):
 async def _preparar(fabrica, org, completar_ventas: bool, con_qr: bool = True) -> uuid.UUID:
     async with await _sesion(fabrica, org) as s:
         p = await inventario.crear(s, org, ProductoInventarioEntrada(
-            nombre=f"Taladro percutor 800W {uuid.uuid4().hex[:4]}", especificaciones={"potencia": "800 W"},
+            nombre=f"Taladro percutor 800W {uuid.uuid4().hex[:4].translate(str.maketrans('0123456789', 'ghijklmnop'))}", especificaciones={"potencia": "800 W"},
             precio_venta=Decimal("450"), costo_unitario=Decimal("250"), stock=5, publicado=True,
         ))
         await configuracion.reemplazar_zonas(s, org, [("Equipetrol", Decimal("15"), None)])
@@ -278,7 +278,7 @@ def _imagen(semilla: int, lado: int = 400, formato: str = "WEBP") -> bytes:
 
     from PIL import Image, ImageDraw
 
-    rnd = random.Random(semilla)
+    rnd = random.Random(semilla)  # noqa: S311 - imágenes de prueba
     im = Image.new("RGB", (400, 400), "white")
     d = ImageDraw.Draw(im)
     for _ in range(25):
@@ -319,3 +319,100 @@ async def test_vision_reconoce_la_foto_del_catalogo_sin_ia(mundo, fabrica) -> No
         from app.services.atencion.vision import reconocer
 
         assert (await reconocer(s, mundo["b"], captura)).producto is None
+
+
+class _EnviadorFalso:
+    enviados: list = []
+
+    def __init__(self, canal, identificador, token, cliente=None):
+        self.canal, self.identificador, self.token = canal, identificador, token
+
+    async def enviar_texto(self, destino, texto):
+        _EnviadorFalso.enviados.append(("texto", self.token, destino, texto))
+
+    async def enviar_imagen(self, destino, datos):
+        _EnviadorFalso.enviados.append(("imagen", self.token, destino, len(datos)))
+
+    async def bajar_foto(self, mensaje):
+        return None
+
+
+async def test_canales_ruteo_aislado_y_respuesta_por_whatsapp(mundo, fabrica) -> None:
+    import time
+
+    from sqlalchemy import text
+
+    from app.services.canales import conexiones, entrantes
+    from app.services.canales.meta import MensajeEntrante
+
+    org, otra = mundo["a"], mundo["b"]
+    numero = f"99{uuid.uuid4().int % 10**10}"
+    await _preparar(fabrica, org, completar_ventas=False)
+    async with await _sesion(fabrica, org) as s:
+        fila = await conexiones.conectar(s, org, "whatsapp", numero, "TOKEN-SECRETO-DE-A", "Ferretería A")
+        await s.commit()
+        crudo = await s.scalar(text("SELECT token_cifrado FROM canales_conectados WHERE id = :i"), {"i": fila.id})
+        assert "TOKEN-SECRETO" not in crudo  # cifrado en la base
+
+    async with await _sesion(fabrica, otra) as s:  # B no ve el canal de A ni puede robarle el número
+        assert await conexiones.listar(s, otra) == []
+        with pytest.raises(conexiones.ConexionError):
+            await conexiones.conectar(s, otra, "whatsapp", numero, "TOKEN-DE-B")
+
+    async with fabrica() as s:  # el ruteo sin organización solo devuelve el id del negocio
+        assert await conexiones.organizacion_de(s, "whatsapp", numero) == org
+        assert await conexiones.organizacion_de(s, "whatsapp", "no-existe") is None
+        # pero la tabla en sí no se puede leer sin organización (RLS: cero filas)
+        assert (await s.execute(text("SELECT count(*) FROM canales_conectados"))).scalar_one() == 0
+
+    _EnviadorFalso.enviados = []
+    m = MensajeEntrante("whatsapp", numero, "59171111111", f"wamid.{uuid.uuid4().hex}", int(time.time()),
+                        texto="hola, ¿tenés taladros?", nombre="Ana")
+    async with await _sesion(fabrica, org) as s:  # apagado: guarda, avisa, no responde
+        from app.services.atencion import configuracion
+
+        await configuracion.guardar_config(s, org, {"encendido": False})
+        await s.commit()
+    await entrantes.procesar(fabrica, None, m, enviador_de=_EnviadorFalso)
+    assert _EnviadorFalso.enviados == []
+
+    async with await _sesion(fabrica, org) as s:
+        await configuracion.guardar_config(s, org, {"encendido": True})
+        await s.commit()
+    await entrantes.procesar(fabrica, None, m, enviador_de=_EnviadorFalso)
+    textos = [e for e in _EnviadorFalso.enviados if e[0] == "texto"]
+    assert textos and textos[0][1] == "TOKEN-SECRETO-DE-A" and textos[0][2] == "59171111111"
+    assert "Taladro" in textos[-1][3]
+
+    async with await _sesion(fabrica, org) as s:  # una sola conversación por cliente, con los dos mensajes
+        filas = (await s.execute(text(
+            "SELECT count(*) FROM conversaciones WHERE canal = 'whatsapp' AND contacto = '59171111111'"
+        ))).scalar_one()
+        assert filas == 1
+
+
+async def test_envio_con_yango_si_el_comprador_compartio_ubicacion(mundo, fabrica) -> None:
+    from unittest.mock import patch
+
+    from app.services.atencion import configuracion
+    from app.services.atencion.herramientas import Herramientas
+    from app.services.canales import conexiones
+
+    org = mundo["a"]
+    async with await _sesion(fabrica, org) as s:
+        await conexiones.conectar(s, org, "yango", f"corp-{uuid.uuid4().hex[:8]}", "TOKEN-YANGO")
+        config = await configuracion.obtener_config(s, org)
+        config.origen_lat, config.origen_lon = Decimal("-17.7833"), Decimal("-63.1821")
+        await s.commit()
+    conv = await _conversacion(fabrica, org)
+    async with await _sesion(fabrica, org) as s:
+        c = await s.merge(conv)
+        await conversaciones.agregar_mensaje(s, c, "comprador", "[Ubicación compartida: -17.800000, -63.150000]")
+        await s.commit()
+        h = Herramientas(s, c, "BOB", True)
+        with patch("app.services.canales.yango.cotizar", return_value=Decimal("25")) as cot:
+            r = await h.ejecutar("cotizar_envio", {"zona": None})
+        assert r["costo_estimado"] == "Bs 25" and "Yango" in r["envio"]
+        token, origen, destino, moneda = cot.call_args.args
+        assert token == "TOKEN-YANGO" and origen == (-17.7833, -63.1821) and destino == (-17.8, -63.15) and moneda == "BOB"
+        assert Decimal("25") in h.montos_permitidos  # la guardia deja pasar este monto porque salió del sub-agente

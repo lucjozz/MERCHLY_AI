@@ -22,6 +22,7 @@ const PERMITIDAS: Record<string, RegExp[]> = {
     new RegExp(`^inventario(/${UUID}|/catalogo-publico|/catalogo-diseno|/fotos/${UUID})?$`),
     new RegExp(`^atencion/(config|qr|zonas|conversaciones|pedidos|notificaciones)$`),
     new RegExp(`^atencion/(conversaciones/${UUID}|qr/${UUID}/imagen)$`),
+    /^canales$/,
   ],
   POST: [
     /^agentes\/(investigador-producto|marketing|analitica-basica)$/,
@@ -34,6 +35,7 @@ const PERMITIDAS: Record<string, RegExp[]> = {
     /^auth\/(2fa\/(iniciar|activar|desactivar)|reautenticar)$/,
     new RegExp(`^atencion/conversaciones/${UUID}/mensajes$`),
     new RegExp(`^atencion/pedidos/${UUID}/(confirmar-pago|rechazar-pago|entregado|cancelar)$`),
+    /^canales$/,
   ],
   PUT: [/^organizacion\/perfil$/, /^atencion\/(config|zonas)$/],
   PATCH: [new RegExp(`^campanas/${UUID}$`), new RegExp(`^usuarios/${UUID}$`), new RegExp(`^inventario/${UUID}$`), new RegExp(`^atencion/conversaciones/${UUID}$`)],
@@ -43,11 +45,12 @@ const PERMITIDAS: Record<string, RegExp[]> = {
     new RegExp(`^usuarios/invitaciones/${UUID}$`),
     new RegExp(`^inventario/${UUID}(/fotos/${UUID})?$`),
     new RegExp(`^atencion/qr/${UUID}$`),
+    new RegExp(`^canales/${UUID}$`),
   ],
 };
 const MAX_BODY_BYTES = 64 * 1024;
 // Fotos e importación de catálogos viajan en base64: tope propio, alineado con el del backend (1 MB).
-const RUTAS_CON_ARCHIVO = [/^atencion\/qr$/, new RegExp(`^inventario/${UUID}/fotos$`), /^inventario\/importar\/vista-previa$/, /^inventario\/importar$/];
+const RUTAS_CON_ARCHIVO = [/^atencion\/(qr|simulador)$/, new RegExp(`^inventario/${UUID}/fotos$`), /^inventario\/importar\/vista-previa$/, /^inventario\/importar$/];
 const MAX_BODY_ARCHIVO_BYTES = 1_048_576;
 
 async function reenviar(request: NextRequest, segmentos: string[]) {

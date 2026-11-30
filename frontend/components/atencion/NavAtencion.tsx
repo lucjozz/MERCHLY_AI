@@ -1,12 +1,13 @@
 /** Pestañas del Agente de Atención al Cliente. */
 import Link from "next/link";
-import { Bell, MessageSquare, MessagesSquare, Settings } from "lucide-react";
+import { Bell, MessageSquare, MessagesSquare, Plug, Settings } from "lucide-react";
 
 const PESTANAS = [
   { href: "/atencion", texto: "Pedidos y avisos", icono: Bell },
   { href: "/atencion/simulador", texto: "Probar el asistente", icono: MessageSquare },
   { href: "/atencion/conversaciones", texto: "Conversaciones", icono: MessagesSquare },
   { href: "/atencion/configuracion", texto: "Configuración", icono: Settings },
+  { href: "/atencion/canales", texto: "Canales", icono: Plug },
 ];
 
 export default function NavAtencion({ actual, sinLeer = 0 }: { actual: string; sinLeer?: number }) {

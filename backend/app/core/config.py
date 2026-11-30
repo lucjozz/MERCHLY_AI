@@ -94,6 +94,13 @@ class Settings(BaseSettings):
     # Dólar oficial del BCB (DEC-035). El BCB no tiene API oficial: servicio que republica sus cifras.
     tipo_cambio_url: str = "https://apibcb.cucu.bo/api/v1/tc/oficial"
 
+    # Canales de Meta: WhatsApp, Instagram y Facebook (docs/007-Agentes/09, sección 3.1).
+    meta_app_secret: str | None = None  # firma X-Hub-Signature-256 de los webhooks
+    meta_verify_token: str | None = None  # suscripción del webhook (hub.verify_token)
+    meta_graph_url: str = "https://graph.facebook.com/v23.0"
+    # Yango Delivery (sección 3.6): cotización check-price.
+    yango_api_url: str = "https://b2b.taxi.yandex.net/b2b/cargo/integration/v2"
+
     # IA real (docs/007-Agentes/07). Sin clave = proveedor simulado.
     openai_api_key: str | None = None
     ia_timeout_segundos: float = 45.0

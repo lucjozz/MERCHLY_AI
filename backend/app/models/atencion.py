@@ -27,6 +27,9 @@ class AtencionConfig(DeOrganizacion, ConMarcaDeTiempo, Base):
     presentacion: Mapped[str | None] = mapped_column(String(300), nullable=True)
     info_negocio: Mapped[str | None] = mapped_column(Text, nullable=True)  # horarios, dirección, formas de pago...
     minutos_reserva: Mapped[int] = mapped_column(Integer, nullable=False, default=120, server_default="120")
+    # Punto de retiro del negocio, para cotizar envíos con Yango (sección 3.6).
+    origen_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    origen_lon: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
 
 
 class QrPago(DeOrganizacion, ConMarcaDeTiempo, Base):
@@ -36,6 +39,18 @@ class QrPago(DeOrganizacion, ConMarcaDeTiempo, Base):
     tipo: Mapped[str] = mapped_column(String(20), nullable=False, default="image/png")
     tamano: Mapped[int] = mapped_column(Integer, nullable=False)
     contenido: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class CanalConectado(DeOrganizacion, ConMarcaDeTiempo, Base):
+    """Cuenta que el negocio conectó (docs/007-Agentes/09, secciones 3.1 y 3.6). El token va CIFRADO."""
+
+    __tablename__ = "canales_conectados"
+
+    canal: Mapped[str] = mapped_column(String(20), nullable=False)  # whatsapp | messenger | instagram | yango
+    identificador: Mapped[str] = mapped_column(String(64), nullable=False)  # phone_number_id, page id, IG id
+    nombre: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    token_cifrado: Mapped[str] = mapped_column(Text, nullable=False)
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
 
 
 class ZonaEnvio(DeOrganizacion, ConMarcaDeTiempo, Base):

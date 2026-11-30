@@ -25,7 +25,8 @@ from app.core.security import decodificar_access_token
 logger = logging.getLogger(__name__)
 
 ESCRITURA = {"POST", "PUT", "PATCH", "DELETE"}
-EXENTAS = ("/health",)
+# Los webhooks de Meta llegan desde pocas IPs y en ráfagas: se protegen con la firma, no por IP.
+EXENTAS = ("/health", "/webhooks/")
 VENTANA = 60
 
 

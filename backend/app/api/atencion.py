@@ -46,6 +46,8 @@ from app.services import dos_pasos
 from app.services.atencion import configuracion, conversaciones, venta
 from app.services.atencion.orquestador import procesar_mensaje
 from app.services.auditoria import registrar_evento
+from app.services.canales import conexiones
+from app.services.canales.meta import CANALES_META, CanalError, Enviador
 from app.services.imagenes import (
     MAX_BYTES_ENTRADA,
     ImagenInvalidaError,
@@ -277,10 +279,23 @@ async def responder_como_vendedor(
     db_session: AsyncSession = Depends(get_db_session),
     usuario: Usuario = Depends(requiere_rol(*TODOS_LOS_ROLES)),
 ) -> MensajeSalida:
-    """Respuesta escrita por una persona del negocio. (En Fase B también se manda por el canal real.)"""
+    """Respuesta escrita por una persona del negocio. Si la conversación es de WhatsApp,
+    Messenger o Instagram, también sale por ese canal (si Meta falla: 502 y no se guarda)."""
     conversacion = await conversaciones.obtener_conversacion(db_session, usuario.organizacion_id, conversacion_id, True)
     if conversacion is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_CONVERSACION)
+    if conversacion.canal in CANALES_META:
+        datos = await conexiones.activo(db_session, usuario.organizacion_id, conversacion.canal)
+        if datos is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ese canal ya no está conectado. Conectalo de nuevo para responder.")
+        fila, token = datos
+        try:
+            await Enviador(conversacion.canal, fila.identificador, token).enviar_texto(conversacion.contacto, entrada.texto)
+        except CanalError:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="No pudimos mandar el mensaje. En WhatsApp solo se puede responder dentro de las 24 h del último mensaje del cliente.",
+            ) from None
     mensaje = await conversaciones.agregar_mensaje(
         db_session, conversacion, "vendedor", entrada.texto, simulado=conversacion.canal == "simulador"
     )

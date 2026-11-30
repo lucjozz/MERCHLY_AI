@@ -165,6 +165,10 @@ class Herramientas:
         return {"productos": [self._producto(p) for p in productos]}
 
     async def _cotizar_envio(self, zona: str | None = None) -> dict:
+        yango = await envios.cotizar_con_yango(self.db_session, self.conversacion, self.moneda)
+        if yango is not None:
+            return {"envio": "Yango (a tu ubicación)", "costo_estimado": self._monto(yango),
+                    "nota": "Costo estimado con Yango; el vendedor lo confirma al pedir el envío."}
         r = await envios.cotizar(self.db_session, self.organizacion_id, limpiar_dato(zona, 120) if zona else None)
         if "zona" in r:
             return {"zona": r["zona"].nombre, "costo_estimado": self._monto(r["zona"].precio), "notas": r["zona"].notas}

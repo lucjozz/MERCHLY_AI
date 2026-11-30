@@ -4,7 +4,7 @@ Schema source of truth: ``docs/006-BaseDatos``. Se importan todos para que
 ``Base.metadata`` (usado por Alembic) los conozca.
 """
 
-from app.models.atencion import AtencionConfig, Conversacion, Mensaje, Notificacion, Pedido, QrPago, ZonaEnvio
+from app.models.atencion import AtencionConfig, CanalConectado, Conversacion, Mensaje, Notificacion, Pedido, QrPago, ZonaEnvio
 from app.models.base import Base
 from app.models.campana import Campana
 from app.models.decisiones import (
@@ -24,6 +24,7 @@ from app.models.usuario import Usuario
 
 __all__ = [
     "AtencionConfig",
+    "CanalConectado",
     "Conversacion",
     "Mensaje",
     "Notificacion",
