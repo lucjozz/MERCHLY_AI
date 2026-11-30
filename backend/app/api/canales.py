@@ -33,7 +33,7 @@ from app.schemas.base import EntradaEstricta
 from app.services.atencion import configuracion
 from app.services.auditoria import registrar_evento
 from app.services.canales import conexiones, entrantes
-from app.services.canales.meta import leer_webhook
+from app.services.canales.meta import CANALES_META, leer_webhook, verificar_propiedad
 from app.services.canales.seguridad_webhook import es_nuevo, es_reciente, firma_valida, responder_suscripcion
 
 router = APIRouter(prefix="/canales", tags=["canales"])
@@ -92,6 +92,11 @@ async def conectar(
         config = await configuracion.obtener_config(db_session, usuario.organizacion_id)
         config.origen_lat = Decimal(str(round(entrada.origen_lat, 6)))
         config.origen_lon = Decimal(str(round(entrada.origen_lon, 6)))
+    if entrada.canal in CANALES_META and not await verificar_propiedad(entrada.canal, entrada.identificador, entrada.token):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Meta no confirmó que ese token tenga acceso a esa cuenta. Revisá el ID y el token.",
+        )
     try:
         fila = await conexiones.conectar(db_session, usuario.organizacion_id, entrada.canal, entrada.identificador,
                                          entrada.token, entrada.nombre)

@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # Agente de Atención al Cliente (docs/007-Agentes/09): tope por conversación y del simulador.
     cuota_atencion_por_conversacion_hora: int = 30
     cuota_atencion_simulador_hora: int = 200
+    # Tope de respuestas automáticas por hora en TODOS los canales de un negocio (frena el gasto
+    # de IA si alguien escribe desde muchos números a la vez).
+    cuota_atencion_canales_hora: int = 600
     # Planes que incluyen el agente (todavía sin decidir: por ahora todos).
     planes_con_atencion: str = "beta,emprendedor,negocio"
 

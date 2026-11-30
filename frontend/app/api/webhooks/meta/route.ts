@@ -18,6 +18,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // Se corta antes de leer si el tamaño declarado ya se pasa (no se carga 1 GB en memoria).
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) return NextResponse.json({ detail: "Demasiado grande." }, { status: 413 });
   const cuerpo = await request.arrayBuffer();
   if (cuerpo.byteLength > MAX_BYTES) return NextResponse.json({ detail: "Demasiado grande." }, { status: 413 });
   try {

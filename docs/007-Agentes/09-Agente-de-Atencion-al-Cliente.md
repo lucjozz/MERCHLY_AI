@@ -256,3 +256,19 @@ El Agente de Atención al Cliente es un orquestador que, en cada mensaje, llama 
 
 **Probado:** tests unitarios y contra Postgres real, con Meta y Yango simulados.
 **No probado:** con Meta ni Yango de verdad, porque faltan las cuentas.
+
+## Auditoría de seguridad antes del lanzamiento (2026-11-30)
+
+Ataque en vivo (39 pruebas) y revisión de código independiente. Se corrigió:
+
+* **Robo de número:** conectar un canal de Meta exige que la Graph API confirme que el token controla ese número, página o cuenta (`verificar_propiedad`). Antes, un negocio podía conectar el número de otro y recibir los mensajes de sus clientes.
+* **Bomba ZIP en Word:** se lee con un tope real; el tamaño que declara el zip puede ser falso.
+* **Gasto de IA:** tope por hora para todos los canales de un negocio (`cuota_atencion_canales_hora`). La cuota se revisa antes de bajar la foto.
+* **Saturación del servidor:**
+  * fotos y PDF se procesan en un hilo aparte;
+  * como mucho 8 mensajes de canales se procesan a la vez;
+  * un solo cliente HTTP compartido, que no deja conexiones abiertas.
+* **Yango:** fuera del índice único, para que un negocio no pueda bloquear el ID de cuenta de otro.
+* **Webhooks:** una marca de tiempo inválida ya no da 500, y la web corta por tamaño antes de leer el cuerpo.
+
+**Pendiente (bajo riesgo):** si Redis se cae, las cuotas se dejan pasar (fail-open). En producción Redis es obligatorio.

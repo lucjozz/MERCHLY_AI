@@ -416,3 +416,16 @@ async def test_envio_con_yango_si_el_comprador_compartio_ubicacion(mundo, fabric
         token, origen, destino, moneda = cot.call_args.args
         assert token == "TOKEN-YANGO" and origen == (-17.7833, -63.1821) and destino == (-17.8, -63.15) and moneda == "BOB"
         assert Decimal("25") in h.montos_permitidos  # la guardia deja pasar este monto porque salió del sub-agente
+
+
+async def test_yango_no_se_puede_bloquear_entre_negocios(mundo, fabrica) -> None:
+    from app.services.canales import conexiones
+
+    corp = f"corp-compartido-{uuid.uuid4().hex[:6]}"
+    async with await _sesion(fabrica, mundo["a"]) as s:
+        await conexiones.conectar(s, mundo["a"], "yango", corp, "TOKEN-A-YANGO")
+        await s.commit()
+    async with await _sesion(fabrica, mundo["b"]) as s:  # B usa el mismo ID: no le bloquea nada a A (ni a sí mismo)
+        await conexiones.conectar(s, mundo["b"], "yango", corp, "TOKEN-B-YANGO")
+        await s.commit()
+        assert (await conexiones.activo(s, mundo["b"], "yango"))[1] == "TOKEN-B-YANGO"

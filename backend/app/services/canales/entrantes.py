@@ -8,6 +8,7 @@ Reglas (docs/007-Agentes/09):
 * Las respuestas salen con el token del negocio; si Meta falla se avisa al vendedor.
 """
 
+import asyncio
 import logging
 import uuid
 
@@ -30,6 +31,8 @@ from app.services.limites import consumir_cuota
 from app.services.planes import plan_de_organizacion, plan_incluye_atencion
 
 logger = logging.getLogger(__name__)
+# Como mucho 8 mensajes procesándose a la vez en este proceso: una ráfaga no tumba el servidor.
+_EN_CURSO = asyncio.Semaphore(8)
 NOMBRES = {"whatsapp": "WhatsApp", "messenger": "Messenger", "instagram": "Instagram"}
 
 
@@ -53,9 +56,12 @@ def _texto(m: MensajeEntrante, hay_foto: bool) -> str:
 async def _cuota_ok(redis: Redis | None, conversacion_id: uuid.UUID, org: uuid.UUID) -> bool:
     if redis is None:
         return True
+    settings = get_settings()
     try:
+        if await consumir_cuota(redis, "atencion_canales", str(org), settings.cuota_atencion_canales_hora, 3600):
+            return False
         espera = await consumir_cuota(redis, f"atencion_conv:{conversacion_id}", str(org),
-                                      get_settings().cuota_atencion_por_conversacion_hora, 3600)
+                                      settings.cuota_atencion_por_conversacion_hora, 3600)
     except RedisError:
         return True
     return not espera
@@ -82,6 +88,11 @@ async def enviar_respuestas(db: AsyncSession, enviador: Enviador, destino: str, 
 
 async def procesar(fabrica: async_sessionmaker, redis: Redis | None, m: MensajeEntrante, enviador_de=Enviador) -> None:
     """Un mensaje entrante (ya verificado: firma, repetido y antigüedad). Nunca lanza."""
+    async with _EN_CURSO:
+        await _procesar(fabrica, redis, m, enviador_de)
+
+
+async def _procesar(fabrica: async_sessionmaker, redis: Redis | None, m: MensajeEntrante, enviador_de) -> None:
     try:
         async with fabrica() as db:
             org = await conexiones.organizacion_de(db, m.canal, m.identificador)
@@ -96,19 +107,6 @@ async def procesar(fabrica: async_sessionmaker, redis: Redis | None, m: MensajeE
             fila, token = datos_canal
             enviador = enviador_de(m.canal, fila.identificador, token)
             conversacion = await _conversacion(db, org, m)
-
-            foto = None
-            if m.media_id or m.media_url:
-                crudo = await enviador.bajar_foto(m)
-                if crudo:
-                    try:
-                        foto = recodificar(crudo if len(crudo) <= 750 * 1024 else _achicar(crudo))
-                    except ImagenInvalidaError:
-                        foto = None
-            texto = _texto(m, foto is not None)
-            if not texto:
-                return
-
             config = await configuracion.obtener_config(db, org)
             plan = await plan_de_organizacion(db, org)
             motivo = None
@@ -118,8 +116,22 @@ async def procesar(fabrica: async_sessionmaker, redis: Redis | None, m: MensajeE
                 motivo = "tu plan no incluye el asistente"
             elif not await _cuota_ok(redis, conversacion.id, org):
                 motivo = "esta conversación pasó el límite de mensajes por hora"
-            if motivo or conversacion.atendida_por == "humano":
-                await agregar_mensaje(db, conversacion, "comprador", texto, [{"tipo": "foto_comprador"}] if foto else [])
+            responde = motivo is None and conversacion.atendida_por != "humano"
+            tiene_foto = bool(m.media_id or m.media_url)
+
+            foto = None
+            if responde and tiene_foto:  # la foto se baja SOLO si el asistente la va a usar (después de la cuota)
+                crudo = await enviador.bajar_foto(m)
+                if crudo:
+                    try:
+                        foto = await asyncio.to_thread(_preparar_foto, crudo)
+                    except ImagenInvalidaError:
+                        foto = None
+            texto = _texto(m, tiene_foto)
+            if not texto:
+                return
+            if not responde:
+                await agregar_mensaje(db, conversacion, "comprador", texto, [{"tipo": "foto_comprador"}] if tiene_foto else [])
                 await notificar(db, org, "mensaje_nuevo", f"Mensaje nuevo por {NOMBRES[m.canal]}",
                                 f"{texto[:200]}" + (f" (no respondió el asistente: {motivo})" if motivo else ""),
                                 conversacion_id=conversacion.id)
@@ -137,6 +149,11 @@ async def procesar(fabrica: async_sessionmaker, redis: Redis | None, m: MensajeE
                 await db.commit()
     except Exception:  # noqa: BLE001 — un mensaje roto no tumba a los demás
         logger.exception("Error procesando un mensaje de %s", m.canal)
+
+
+def _preparar_foto(crudo: bytes) -> bytes:
+    """Corre en un hilo: decodificar imágenes es CPU pura y no debe frenar al servidor."""
+    return recodificar(crudo if len(crudo) <= 750 * 1024 else _achicar(crudo))
 
 
 def _achicar(datos: bytes) -> bytes:

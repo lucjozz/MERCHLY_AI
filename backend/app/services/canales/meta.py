@@ -10,6 +10,7 @@
 import io
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
@@ -45,6 +46,25 @@ class MensajeEntrante:
     extras: dict = field(default_factory=dict)
 
 
+_CLIENTE: httpx.AsyncClient | None = None
+
+
+def cliente_compartido() -> httpx.AsyncClient:
+    """Un solo cliente HTTP para todo el proceso: no se abre (ni se pierde) una conexión por mensaje."""
+    global _CLIENTE
+    if _CLIENTE is None or _CLIENTE.is_closed:
+        _CLIENTE = httpx.AsyncClient(timeout=15.0, follow_redirects=False,
+                                     limits=httpx.Limits(max_connections=50, max_keepalive_connections=10))
+    return _CLIENTE
+
+
+def _entero(valor) -> int:
+    try:
+        return int(valor or 0)
+    except (TypeError, ValueError):
+        return 0  # marca inválida: es_reciente() lo descarta
+
+
 def _texto(valor) -> str:
     return str(valor or "")[:MAX_TEXTO]
 
@@ -62,7 +82,7 @@ def leer_webhook(cuerpo: dict) -> list[MensajeEntrante]:
                     tipo = m.get("type")
                     base = MensajeEntrante(
                         canal="whatsapp", identificador=numero, contacto=str(m.get("from") or ""),
-                        id_mensaje=str(m.get("id") or ""), marca_tiempo=int(m.get("timestamp") or 0),
+                        id_mensaje=str(m.get("id") or ""), marca_tiempo=_entero(m.get("timestamp")),
                         nombre=_texto(nombres.get(m.get("from")))[:120] or None,
                     )
                     if tipo == "text":
@@ -89,7 +109,7 @@ def leer_webhook(cuerpo: dict) -> list[MensajeEntrante]:
                     continue
                 base = MensajeEntrante(
                     canal=canal, identificador=cuenta, contacto=str((evento.get("sender") or {}).get("id") or ""),
-                    id_mensaje=str(m.get("mid") or ""), marca_tiempo=int(evento.get("timestamp") or 0) // 1000,
+                    id_mensaje=str(m.get("mid") or ""), marca_tiempo=_entero(evento.get("timestamp")) // 1000,
                     texto=_texto(m.get("text")),
                 )
                 for adjunto in m.get("attachments") or []:
@@ -125,12 +145,30 @@ def a_jpeg(datos: bytes) -> bytes:
         return salida.getvalue()
 
 
+_ID_META = re.compile(r"^[A-Za-z0-9_.\-]{1,128}$")
+
+
+async def verificar_propiedad(canal: str, identificador: str, token: str, cliente: httpx.AsyncClient | None = None) -> bool:
+    """¿El token controla de verdad ese número/página/cuenta? Sin esto, un negocio podría
+    conectar el número de OTRO y recibir los mensajes de sus clientes."""
+    if not _ID_META.match(identificador):
+        return False
+    base = get_settings().meta_graph_url.rstrip("/")
+    ruta = "me" if canal == "messenger" else identificador
+    cliente = cliente or cliente_compartido()
+    try:
+        r = await cliente.get(f"{base}/{ruta}", params={"fields": "id"}, headers={"Authorization": f"Bearer {token}"})
+        return r.status_code == 200 and str(r.json().get("id")) == identificador
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
 class Enviador:
     """Habla con la Graph API con el token de UN negocio. ``cliente`` se inyecta en los tests."""
 
     def __init__(self, canal: str, identificador: str, token: str, cliente: httpx.AsyncClient | None = None) -> None:
         self.canal, self.identificador, self.token = canal, identificador, token
-        self.cliente = cliente or httpx.AsyncClient(timeout=15.0, follow_redirects=False)
+        self.cliente = cliente or cliente_compartido()
         self.base = get_settings().meta_graph_url.rstrip("/")
 
     @property
@@ -186,6 +224,8 @@ class Enviador:
         try:
             url = mensaje.media_url
             if mensaje.media_id:
+                if not _ID_META.match(mensaje.media_id):
+                    return None
                 r = await self.cliente.get(f"{self.base}/{mensaje.media_id}", headers=self._auth)
                 url = r.json().get("url") if r.status_code == 200 else None
             if not url or not url_media_permitida(url):

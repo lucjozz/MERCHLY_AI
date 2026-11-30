@@ -36,11 +36,14 @@ async def cotizar(token: str, origen: tuple[float, float], destino: tuple[float,
         "route_points": [{"coordinates": [origen[1], origen[0]]}, {"coordinates": [destino[1], destino[0]]}],
         "requirements": {"taxi_class": "express"},
     }
-    cliente = cliente or httpx.AsyncClient(timeout=8.0, follow_redirects=False)
+    if cliente is None:
+        from app.services.canales.meta import cliente_compartido
+
+        cliente = cliente_compartido()
     try:
         r = await cliente.post(
             f"{get_settings().yango_api_url.rstrip('/')}/check-price", json=cuerpo,
-            headers={"Authorization": f"Bearer {token}", "Accept-Language": "es"},
+            headers={"Authorization": f"Bearer {token}", "Accept-Language": "es"}, timeout=8.0,
         )
         if r.status_code != 200:
             logger.warning("Yango respondió %s al cotizar", r.status_code)

@@ -76,10 +76,13 @@ def lineas_de_word(datos: bytes) -> tuple[list[list[str]], list[str]]:
     try:
         with zipfile.ZipFile(io.BytesIO(datos)) as z:
             info = z.getinfo("word/document.xml")
-            if info.file_size > MAX_BYTES_DESCOMPRIMIDO:
+            # Se lee con tope REAL: el tamaño que declara el zip se puede falsificar (bomba zip).
+            with z.open(info) as f:
+                xml = f.read(MAX_BYTES_DESCOMPRIMIDO + 1)
+            if len(xml) > MAX_BYTES_DESCOMPRIMIDO:
                 raise ArchivoInvalidoError("El documento de Word es demasiado grande por dentro.")
-            raiz = ElementTree.fromstring(z.read(info))
-    except (KeyError, zipfile.BadZipFile, ElementTree.ParseError) as error:
+            raiz = ElementTree.fromstring(xml)
+    except (KeyError, zipfile.BadZipFile, ElementTree.ParseError, EOFError, OSError, ValueError) as error:
         raise ArchivoInvalidoError("No pudimos abrir ese documento de Word (.docx).") from error
 
     def texto(nodo) -> str:

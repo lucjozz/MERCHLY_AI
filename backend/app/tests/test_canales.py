@@ -176,3 +176,33 @@ def test_conectar_canal_exige_sesion_rol_y_reverificacion() -> None:
         assert r.status_code == 403 and "Confirmá" in r.json()["detail"]  # pide re-verificación
     finally:
         app.dependency_overrides.pop(obtener_usuario_autenticado, None)
+
+
+async def test_solo_se_conecta_una_cuenta_que_el_token_controla() -> None:
+    from app.services.canales.meta import verificar_propiedad
+
+    def meta(pedido: httpx.Request) -> httpx.Response:
+        token = pedido.headers["authorization"].removeprefix("Bearer ")
+        if token == "TOKEN-DUENO" and pedido.url.path.endswith(("/1234567890", "/me")):
+            return httpx.Response(200, json={"id": "1234567890"})
+        return httpx.Response(400, json={"error": {"code": 100}})
+    cliente = httpx.AsyncClient(transport=httpx.MockTransport(meta))
+    assert await verificar_propiedad("whatsapp", "1234567890", "TOKEN-DUENO", cliente)
+    assert not await verificar_propiedad("whatsapp", "1234567890", "TOKEN-DE-OTRO", cliente)  # robar el número ajeno
+    assert await verificar_propiedad("messenger", "1234567890", "TOKEN-DUENO", cliente)
+    assert not await verificar_propiedad("messenger", "999", "TOKEN-DUENO", cliente)  # token de otra página
+    assert not await verificar_propiedad("whatsapp", "../me/accounts", "TOKEN-DUENO", cliente)  # sin rutas raras
+
+
+async def test_media_id_manipulado_no_sale_hacia_meta() -> None:
+    registro: list = []
+    e = Enviador("whatsapp", "1", "T", _cliente_meta(registro))
+    assert await e.bajar_foto(MensajeEntrante("whatsapp", "1", "5", "m", 0, media_id="../1234/messages?x=1")) is None
+    assert registro == []
+
+
+def test_marca_de_tiempo_rota_no_tumba_el_webhook() -> None:
+    cuerpo = _wa()
+    cuerpo["entry"][0]["changes"][0]["value"]["messages"][0]["timestamp"] = "no-es-numero"
+    [m] = leer_webhook(cuerpo)
+    assert m.marca_tiempo == 0  # después es_reciente() lo descarta

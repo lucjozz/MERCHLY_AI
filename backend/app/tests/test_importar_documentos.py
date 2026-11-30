@@ -142,3 +142,17 @@ async def test_con_ia_foto_y_pdf_escaneado_van_como_archivo() -> None:
     assert cliente.pedidos[0]["input"][0]["content"][0]["image_url"].startswith("data:image/png;base64,")
     await vista_previa_documento("pdf", _pdf([]), cliente, "gpt-x")
     assert cliente.pedidos[1]["input"][0]["content"][0]["type"] == "input_file"
+
+
+def test_bomba_zip_que_miente_su_tamano() -> None:
+    """El zip declara 1 KB pero se descomprime a 40 MB: se corta con el tope real, sin agotar memoria."""
+    import struct
+
+    salida = io.BytesIO()
+    with zipfile.ZipFile(salida, "w", compression=zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", b"<a>" + b"A" * 40_000_000 + b"</a>")
+    datos = bytearray(salida.getvalue())
+    centro = datos.rfind(b"PK\x01\x02")  # directorio central: se falsifica el tamaño descomprimido
+    datos[centro + 24:centro + 28] = struct.pack("<I", 1024)
+    with pytest.raises(ArchivoInvalidoError):
+        lineas_de_word(bytes(datos))

@@ -45,10 +45,11 @@ def upgrade() -> None:
         sa.Column("eliminado_en", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint("canal IN ('whatsapp', 'messenger', 'instagram', 'yango')", name="ck_canales_canal"),
     )
-    # Un número o página pertenece a UN solo negocio (si no, los mensajes podrían ir al negocio equivocado).
+    # Un número o página de Meta pertenece a UN solo negocio (si no, los mensajes podrían ir al negocio
+    # equivocado). Yango queda afuera: no rutea nada, y así nadie bloquea el ID de cuenta de otro.
     op.create_index(
         "ux_canales_identificador", "canales_conectados", ["canal", "identificador"], unique=True,
-        postgresql_where=sa.text("eliminado_en IS NULL"),
+        postgresql_where=sa.text("eliminado_en IS NULL AND canal <> 'yango'"),
     )
     op.execute("ALTER TABLE canales_conectados ENABLE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE canales_conectados FORCE ROW LEVEL SECURITY")

@@ -4,6 +4,7 @@ Leer: los 4 roles. Editar, borrar, fotos e importar: admin principal y
 responsable de negocio. Todo cambio queda en la bitácora de auditoría.
 """
 
+import asyncio
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -79,6 +80,10 @@ async def catalogo_publico(
 ) -> list[ItemCatalogoPublico]:
     """La cara pública: exactamente lo que ve la IA."""
     return await inventario.catalogo_publico(db_session, usuario.organizacion_id, buscar)
+
+
+def _leer_sin_ia(formato: str, datos: bytes) -> ImportarVistaPrevia:
+    return asyncio.run(vista_previa_documento(formato, datos))
 
 
 CATALOGOS_POR_HORA = 30
@@ -158,6 +163,8 @@ async def importar_vista_previa(
             cliente = AsyncOpenAI(api_key=settings.openai_api_key, timeout=90.0, max_retries=0)
             modelo = modelo_para("marketing", await plan_de_organizacion(db_session, usuario.organizacion_id))
         try:
+            if cliente is None:  # sin IA es CPU pura (pypdf, XML): en un hilo para no frenar al servidor
+                return await asyncio.to_thread(_leer_sin_ia, formato, datos)
             return await vista_previa_documento(formato, datos, cliente, modelo)
         except ArchivoInvalidoError:
             raise
