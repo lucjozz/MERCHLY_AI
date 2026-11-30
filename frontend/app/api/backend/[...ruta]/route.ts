@@ -29,6 +29,7 @@ const PERMITIDAS: Record<string, RegExp[]> = {
     /^usuarios\/invitaciones$/,
     /^inventario(\/importar(\/vista-previa)?)?$/,
     new RegExp(`^inventario/${UUID}/fotos$`),
+    new RegExp(`^inventario/desde-candidato/${UUID}$`),
     new RegExp(`^atencion/(qr|simulador|notificaciones/leer)$`),
     /^auth\/(2fa\/(iniciar|activar|desactivar)|reautenticar)$/,
     new RegExp(`^atencion/conversaciones/${UUID}/mensajes$`),

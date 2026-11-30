@@ -29,6 +29,7 @@ const RUTAS_PUBLICAS = [
   "/invitacion",
   "/olvide",
   "/restablecer",
+  "/seguridad",
   "/api/auth/login",
   "/api/auth/google",
   "/api/auth/2fa",

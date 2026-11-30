@@ -3,6 +3,9 @@ import AccionesDecision from "@/components/AccionesDecision";
 import CampanaMarketingPanel from "@/components/CampanaMarketing";
 import CalculadoraMargen from "@/components/CalculadoraMargen";
 import EnlacesProveedor from "@/components/EnlacesProveedor";
+import PorQueRecomienda from "@/components/crecimiento/PorQueRecomienda";
+import AgregarAInventario from "@/components/crecimiento/AgregarAInventario";
+import { obtenerUsuarioActual } from "@/lib/api/usuario";
 import { obtenerOrganizacion, type Organizacion } from "@/lib/api/organizacion";
 import { obtenerTipoCambioBcb, tipoCambioEfectivo, type TipoCambioBcb } from "@/lib/api/tipo-cambio";
 import { equivalenteUsd, formatearMonto, type ConfigMoneda } from "@/lib/moneda";
@@ -53,15 +56,19 @@ export default async function DetalleProducto({ params }: PageProps) {
   let producto;
   let organizacion: Organizacion | null = null;
   let bcb: TipoCambioBcb | null = null;
+  let rol = "";
 
   let mensajeError: string | null = null;
   try {
-    [producto, organizacion, bcb] = await Promise.all([
+    let usuario;
+    [producto, organizacion, bcb, usuario] = await Promise.all([
       obtenerProductoCandidato(id),
       // Sin perfil no se bloquea la página: se muestran los precios en USD.
       obtenerOrganizacion().catch(() => null),
       obtenerTipoCambioBcb(),
+      obtenerUsuarioActual().catch(() => null),
     ]);
+    rol = usuario?.rol ?? "";
   } catch (e) {
     mensajeError = mensajeDeErrorDePagina(e);
   }
@@ -192,6 +199,26 @@ export default async function DetalleProducto({ params }: PageProps) {
         )}
 
         {fuenteCambio && <p className="mt-2 text-xs text-texto-3">{fuenteCambio}</p>}
+
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <PorQueRecomienda
+            datos={{
+              fuentes: producto.fuentes_evidencia.length,
+              riesgos: producto.riesgos_identificados.length,
+              demanda: producto.nivel_demanda_estimado,
+              competencia: producto.nivel_competencia_estimado,
+              costoUsd: producto.precio_estimado_proveedor,
+              precioUsd: producto.precio_sugerido_venta,
+            }}
+          />
+          {producto.estado === "en_catalogo" && ["admin_principal", "responsable_negocio"].includes(rol) ? (
+            <div className="rounded-2xl border border-acento-borde bg-acento-hondo/30 p-5">
+              <p className="font-semibold text-texto">¿Lo vas a vender?</p>
+              <p className="mb-4 mt-1 text-sm text-texto-2">Pasalo a tu inventario con el precio sugerido ya convertido. Después le cargás el stock, las fotos y lo publicás.</p>
+              <AgregarAInventario productoId={producto.id} />
+            </div>
+          ) : <div className="hidden lg:block" />}
+        </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
           <CalculadoraMargen

@@ -71,6 +71,9 @@ export const ETIQUETA_CANAL: Record<string, string> = {
   redes_sociales: "Redes sociales",
   busqueda_paga: "Búsqueda paga (Google, etc.)",
   email: "Email",
+  estado_whatsapp: "Estado de WhatsApp",
+  reel: "Reel / TikTok",
+  marketplace: "Marketplace",
 };
 
 export function etiquetaCanal(canal: string): string {

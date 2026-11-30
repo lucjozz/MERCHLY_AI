@@ -83,9 +83,10 @@ def main(archivo: Path | None) -> None:
             raise RuntimeError("El Postgres temporal no quedó listo a tiempo")
         print(f"2. Postgres temporal y limpio levantado: {temporal}")
 
-        # El rol de la app existe a nivel de cluster, no viaja en el dump.
+        # Los roles existen a nivel de cluster, no viajan en el dump.
         sh("docker", "exec", temporal, "psql", "-U", "merchly", "-d", "merchly", "-c",
-           "CREATE ROLE merchly_app NOLOGIN NOSUPERUSER NOBYPASSRLS")
+           "CREATE ROLE merchly_app NOLOGIN NOSUPERUSER NOBYPASSRLS; "
+           "CREATE ROLE merchly_agregados NOLOGIN NOSUPERUSER NOBYPASSRLS")
         sh("docker", "exec", "-i", temporal, "pg_restore", "-U", "merchly", "-d", "merchly", "--exit-on-error",
            entrada=volcado)
         print("3. Restauración OK")

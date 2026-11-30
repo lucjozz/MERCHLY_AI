@@ -147,7 +147,8 @@ function Login() {
 
           <p className="mt-6 flex items-center gap-2 text-sm text-texto-2">
             <ShieldCheck className="h-4 w-4 text-verde" aria-hidden="true" />
-            Cada decisión queda registrada con su motivo.
+            Cada decisión queda registrada con su motivo.{" "}
+            <a href="/seguridad" className="text-acento-claro hover:underline">Cómo protegemos tu negocio</a>
           </p>
         </section>
 
@@ -245,7 +246,7 @@ function Login() {
             </button>
 
             {/* El botón de Google no envía este formulario: abre su propia ventana. */}
-            {!pideCodigo && <BotonGoogle onSesion={alEntrarConGoogle} />}
+            {!pideCodigo && <BotonGoogle onSesion={alEntrarConGoogle} codigoReferido={parametros.get("ref")} />}
           </form>
         </div>
       </div>

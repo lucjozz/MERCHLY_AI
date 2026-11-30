@@ -215,7 +215,9 @@ async def login_google(
         select(Usuario.id).where(or_(Usuario.google_sub == identidad.sub, Usuario.email == identidad.email.strip().lower()))
     )
     try:
-        usuario = await usuario_desde_google(db_session, identidad.sub, identidad.email, identidad.nombre)
+        usuario = await usuario_desde_google(
+            db_session, identidad.sub, identidad.email, identidad.nombre, entrada.codigo_referido
+        )
     except RegistroCerradoError:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

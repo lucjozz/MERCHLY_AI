@@ -1,7 +1,7 @@
 import { fetchJson } from "@/lib/api/cliente";
 
-export type CanalMarketing = "busqueda_paga" | "redes_sociales" | "email";
-export type TonoMarketing = "neutral" | "entusiasta" | "tecnico" | "premium";
+export type CanalMarketing = "busqueda_paga" | "redes_sociales" | "email" | "estado_whatsapp" | "reel" | "marketplace";
+export type TonoMarketing = "neutral" | "entusiasta" | "tecnico" | "premium" | "local";
 
 export interface CopyCanal {
   titulo: string;
@@ -19,7 +19,8 @@ export interface CampanaMarketing {
 export async function generarCampanaMarketing(
   productoId: string,
   canales: CanalMarketing[] = ["email"],
-  tono: TonoMarketing = "neutral"
+  tono: TonoMarketing = "neutral",
+  idioma: "es" | "qu" | "ay" = "es"
 ): Promise<CampanaMarketing> {
   return fetchJson<CampanaMarketing>("/agentes/marketing", {
     method: "POST",
@@ -27,7 +28,7 @@ export async function generarCampanaMarketing(
     body: JSON.stringify({
       productos_candidato_ids: [productoId],
       canales_objetivo: canales,
-      idioma_destino: "es",
+      idioma_destino: idioma,
       tono,
     }),
   });

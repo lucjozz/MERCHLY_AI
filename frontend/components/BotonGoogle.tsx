@@ -55,9 +55,12 @@ function cargarScript(): Promise<void> {
 interface BotonGoogleProps {
   /** requiere2fa: falta el código de la verificación en dos pasos. */
   onSesion: (requiere2fa: boolean) => void;
+  /** Código de referido del link de invitación (/login?ref=...). Solo cuenta si la cuenta es nueva. */
+  codigoReferido?: string | null;
 }
 
-export default function BotonGoogle({ onSesion }: BotonGoogleProps) {
+export default function BotonGoogle({ onSesion, codigoReferido }: BotonGoogleProps) {
+  const referidoRef = useRef(codigoReferido);
   // Por ref: si el efecto dependiera de onSesion, se re-dibujaba el botón de Google en
   // cada render de la página (cada tecla en el login) y el inicio se volvía lento.
   const onSesionRef = useRef(onSesion);
@@ -81,7 +84,7 @@ export default function BotonGoogle({ onSesion }: BotonGoogleProps) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ id_token: respuesta.credential }),
+          body: JSON.stringify({ id_token: respuesta.credential, codigo_referido: referidoRef.current?.slice(0, 20) || undefined }),
         });
         if (!r.ok) {
           const cuerpo = await r.json().catch(() => ({}));

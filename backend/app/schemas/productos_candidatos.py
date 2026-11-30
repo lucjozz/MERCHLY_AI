@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.investigador_producto import NivelEstimado
 
@@ -35,6 +35,16 @@ class ProductoCandidatoResumen(BaseModel):
     riesgos_identificados: list[str]
     estado: EstadoProducto
     creado_en: datetime
+    # Cuántas fuentes respaldan la sugerencia (el plan de compra y la confianza la usan; las fuentes, solo el detalle).
+    cantidad_fuentes: int = 0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _contar_fuentes(cls, datos):
+        if not isinstance(datos, dict) and hasattr(datos, "fuentes_evidencia"):
+            return {**{c: getattr(datos, c, None) for c in cls.model_fields if c != "cantidad_fuentes" and hasattr(datos, c)},
+                    "cantidad_fuentes": len(getattr(datos, "fuentes_evidencia") or [])}
+        return datos
 
 
 class ProductoCandidatoDetalle(ProductoCandidatoResumen):

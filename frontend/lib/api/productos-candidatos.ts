@@ -15,6 +15,8 @@ export interface ProductoCandidato {
   fuentes_evidencia?: string[];
   riesgos_identificados: string[];
   estado: string;
+  /** Cuántas fuentes respaldan la sugerencia (también en el listado). */
+  cantidad_fuentes?: number;
   /** Solo en el detalle. */
   investigacion_id?: string;
   creado_en: string;

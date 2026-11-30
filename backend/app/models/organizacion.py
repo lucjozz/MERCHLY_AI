@@ -8,7 +8,10 @@ datos de otra.
 
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Numeric, String
+import uuid
+
+from sqlalchemy import Boolean, ForeignKey, Numeric, String
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, ConMarcaDeTiempo
@@ -45,6 +48,15 @@ class Organizacion(ConMarcaDeTiempo, Base):
     impuestos_importacion_pct: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal("0"), server_default="0"
     )
+    # Referidos (docs/004-Backend/06, sección 4.1)
+    codigo_referido: Mapped[str | None] = mapped_column(String(20), nullable=True, unique=True, default=lambda: _codigo())
+    referida_por: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("organizaciones.id"), nullable=True)
     onboarding_completo: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+
+
+def _codigo() -> str:
+    from app.services.crecimiento import generar_codigo_referido  # import local: evita ciclos
+
+    return generar_codigo_referido()

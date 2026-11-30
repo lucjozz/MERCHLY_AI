@@ -15,7 +15,8 @@ export async function POST(request: NextRequest) {
   if (!mismoOrigen(request, request.nextUrl.origin)) {
     return NextResponse.json({ detail: "Origen no permitido." }, { status: 403 });
   }
-  const cuerpo = (await request.json().catch(() => null)) as { id_token?: unknown } | null;
+  const cuerpo = (await request.json().catch(() => null)) as { id_token?: unknown; codigo_referido?: unknown } | null;
+  const referido = typeof cuerpo?.codigo_referido === "string" ? cuerpo.codigo_referido.slice(0, 20) : undefined;
   const idToken = cuerpo?.id_token;
   if (typeof idToken !== "string" || idToken.length > 4096) {
     return NextResponse.json({ detail: "Datos inválidos." }, { status: 422 });
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
     respuesta = await fetch(`${BACKEND_URL}/auth/google`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Forwarded-For": ip },
-      body: JSON.stringify({ id_token: idToken }),
+      body: JSON.stringify({ id_token: idToken, codigo_referido: referido }),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });

@@ -21,6 +21,7 @@ import {
   MessageCircle,
   Boxes,
   Headset,
+  Wallet,
   Menu,
   X,
   type LucideIcon,
@@ -38,6 +39,7 @@ interface ItemNav {
 const FLUJO: ItemNav[] = [
   { href: "/", label: "Inicio", icono: LayoutDashboard },
   { href: "/productos", label: "Productos", icono: Package },
+  { href: "/plan-de-compra", label: "Plan de compra", icono: Wallet },
   { href: "/decisiones", label: "Decisiones", icono: Scale },
   { href: "/marketing", label: "Marketing", icono: Megaphone },
   { href: "/campanas", label: "Mis campañas", icono: History },

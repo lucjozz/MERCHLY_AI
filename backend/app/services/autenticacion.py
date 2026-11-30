@@ -185,7 +185,7 @@ class RegistroCerradoError(Exception):
 
 
 async def usuario_desde_google(
-    db_session: AsyncSession, google_sub: str, email: str, nombre: str
+    db_session: AsyncSession, google_sub: str, email: str, nombre: str, codigo_referido: str | None = None
 ) -> Usuario | None:
     """Login o auto-registro con Google (013-04, sección 3.1).
 
@@ -213,7 +213,12 @@ async def usuario_desde_google(
             if not get_settings().registro_abierto:
                 raise RegistroCerradoError()
             nombre_limpio = (nombre or email.split("@")[0]).strip()[:120] or "Usuario"
-            organizacion = Organizacion(id=uuid.uuid4(), nombre=f"Negocio de {nombre_limpio}"[:120])
+            from app.services.crecimiento import organizacion_por_codigo
+
+            organizacion = Organizacion(
+                id=uuid.uuid4(), nombre=f"Negocio de {nombre_limpio}"[:120],
+                referida_por=await organizacion_por_codigo(db_session, codigo_referido),
+            )
             db_session.add(organizacion)
             await db_session.flush()
             usuario = Usuario(

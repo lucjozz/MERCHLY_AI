@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.base import EntradaEstricta
 
 _ISO_639_1 = re.compile(r"^[a-z]{2}$")
+# Idiomas originarios: la salida siempre avisa que conviene revisarla con un hablante nativo.
+IDIOMAS_ORIGINARIOS = {"qu": "quechua", "ay": "aymara"}
 
 
 class CanalMarketing(str, Enum):
@@ -22,6 +24,10 @@ class CanalMarketing(str, Enum):
     BUSQUEDA_PAGA = "busqueda_paga"
     REDES_SOCIALES = "redes_sociales"
     EMAIL = "email"
+    # Formatos listos para Bolivia (docs/004-Backend/06, sección 3)
+    ESTADO_WHATSAPP = "estado_whatsapp"
+    REEL = "reel"
+    MARKETPLACE = "marketplace"
 
 
 class TonoMarketing(str, Enum):
@@ -31,6 +37,7 @@ class TonoMarketing(str, Enum):
     ENTUSIASTA = "entusiasta"
     TECNICO = "tecnico"
     PREMIUM = "premium"
+    LOCAL = "local"  # cercano boliviano ("¡llegó, llegó!")
 
 
 class MarketingInput(EntradaEstricta):
@@ -65,6 +72,7 @@ class MarketingInput(EntradaEstricta):
                 "(ej. 'es', 'en')."
             )
         return valor_normalizado
+
 
     @field_validator("canales_objetivo")
     @classmethod

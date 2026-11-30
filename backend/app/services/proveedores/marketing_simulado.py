@@ -14,11 +14,31 @@ este pendiente.
 """
 
 from app.models.producto_candidato import ProductoCandidato
-from app.schemas.marketing import CanalMarketing, CopyVariante, MarketingInput
+from app.schemas.marketing import IDIOMAS_ORIGINARIOS, CanalMarketing, CopyVariante, MarketingInput
 from app.services.proveedores.marketing_base import (
     ProveedorMarketing,
     ResultadoProveedorMarketing,
 )
+
+
+def _variante(canal: CanalMarketing, nombre: str) -> CopyVariante:
+    """Copy simulado que respeta el largo y la estructura de cada formato."""
+    if canal == CanalMarketing.ESTADO_WHATSAPP:
+        return CopyVariante(titulo=f"[Simulado] {nombre}"[:150], cuerpo=f"¡Llegó {nombre}! Escribinos y pedí el tuyo."[:140])
+    if canal == CanalMarketing.REEL:
+        return CopyVariante(
+            titulo=f"[Simulado] ¿Todavía no tenés {nombre}?"[:150],
+            cuerpo=f"1. Gancho (0-3 s): el problema.\n2. {nombre} en uso (3-15 s).\n3. Precio y cómo pedirlo (15-25 s).\nTexto en pantalla: «Pedilo hoy»."[:1500],
+        )
+    if canal == CanalMarketing.MARKETPLACE:
+        return CopyVariante(
+            titulo=f"[Simulado] {nombre} nuevo"[:100],
+            cuerpo=f"{nombre}. Estado: nuevo. Entrega a domicilio o en el local. Pago por QR o efectivo."[:1500],
+        )
+    return CopyVariante(
+        titulo=f"[Simulado] {nombre} — {canal.value}"[:150],
+        cuerpo=f"Copy simulado para {nombre} en {canal.value}. No usar en publicaciones reales.",
+    )
 
 
 class ProveedorMarketingSimulado(ProveedorMarketing):
@@ -43,16 +63,7 @@ class ProveedorMarketingSimulado(ProveedorMarketing):
         ]
 
         copy_por_canal: dict[CanalMarketing, list[CopyVariante]] = {
-            canal: [
-                CopyVariante(
-                    titulo=f"[Simulado] {producto.nombre_producto} — {canal.value}",
-                    cuerpo=(
-                        f"Copy simulado para {producto.nombre_producto} en "
-                        f"{canal.value}. No usar en publicaciones reales."
-                    ),
-                )
-                for producto in productos
-            ]
+            canal: [_variante(canal, producto.nombre_producto) for producto in productos]
             for canal in entrada.canales_objetivo
         }
 
@@ -60,6 +71,10 @@ class ProveedorMarketingSimulado(ProveedorMarketing):
             "Resultado generado por el proveedor simulado "
             "(ProveedorMarketingSimulado); no usar en campañas reales."
         ]
+        if entrada.idioma_destino in IDIOMAS_ORIGINARIOS:
+            advertencias.append(
+                f"Texto en {IDIOMAS_ORIGINARIOS[entrada.idioma_destino]}: revisalo con un hablante nativo antes de publicarlo."
+            )
         productos_sin_evidencia = [
             producto.nombre_producto for producto in productos if not producto.fuentes_evidencia
         ]

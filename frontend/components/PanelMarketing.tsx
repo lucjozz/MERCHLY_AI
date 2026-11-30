@@ -22,6 +22,9 @@ const CANALES: { valor: CanalMarketing; etiqueta: string; ayuda: string }[] = [
   { valor: "redes_sociales", etiqueta: "Redes sociales", ayuda: "Instagram, Facebook, TikTok" },
   { valor: "busqueda_paga", etiqueta: "Búsqueda paga", ayuda: "Anuncios en Google" },
   { valor: "email", etiqueta: "Email", ayuda: "Correos a tus clientes" },
+  { valor: "estado_whatsapp", etiqueta: "Estado de WhatsApp", ayuda: "Texto corto con llamado a la acción" },
+  { valor: "reel", etiqueta: "Reel / TikTok", ayuda: "Guion de 15 a 30 segundos" },
+  { valor: "marketplace", etiqueta: "Marketplace", ayuda: "Título y descripción listos para publicar" },
 ];
 
 const TONOS: { valor: TonoMarketing; etiqueta: string }[] = [
@@ -29,6 +32,13 @@ const TONOS: { valor: TonoMarketing; etiqueta: string }[] = [
   { valor: "entusiasta", etiqueta: "Entusiasta" },
   { valor: "tecnico", etiqueta: "Técnico" },
   { valor: "premium", etiqueta: "Premium" },
+  { valor: "local", etiqueta: "Local boliviano" },
+];
+
+const IDIOMAS: { valor: "es" | "qu" | "ay"; etiqueta: string }[] = [
+  { valor: "es", etiqueta: "Español" },
+  { valor: "qu", etiqueta: "Quechua" },
+  { valor: "ay", etiqueta: "Aymara" },
 ];
 
 export default function PanelMarketing({
@@ -39,6 +49,7 @@ export default function PanelMarketing({
   const [productoId, setProductoId] = useState(productos[0]?.id ?? "");
   const [canales, setCanales] = useState<CanalMarketing[]>(["redes_sociales"]);
   const [tono, setTono] = useState<TonoMarketing>("neutral");
+  const [idioma, setIdioma] = useState<"es" | "qu" | "ay">("es");
   const [generando, setGenerando] = useState(false);
   const [campana, setCampana] = useState<CampanaMarketing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +72,7 @@ export default function PanelMarketing({
     setCampana(null);
 
     try {
-      setCampana(await generarCampanaMarketing(productoId, canales, tono));
+      setCampana(await generarCampanaMarketing(productoId, canales, tono, idioma));
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo generar la campaña. Probá de nuevo en unos segundos.");
     } finally {
@@ -149,6 +160,28 @@ export default function PanelMarketing({
               </button>
             ))}
           </div>
+        </fieldset>
+
+        <fieldset className="mt-6">
+          <legend className={ETIQUETA_CAMPO}>4. ¿En qué idioma?</legend>
+          <div className="flex flex-wrap gap-2">
+            {IDIOMAS.map((i) => (
+              <button
+                key={i.valor}
+                type="button"
+                onClick={() => setIdioma(i.valor)}
+                aria-pressed={idioma === i.valor}
+                className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+                  idioma === i.valor ? "border-acento bg-acento-hondo text-texto" : "border-borde-fuerte bg-fondo text-texto-2 hover:text-texto"
+                }`}
+              >
+                {i.etiqueta}
+              </button>
+            ))}
+          </div>
+          {idioma !== "es" && (
+            <p className="mt-2 text-xs text-ambar">Antes de publicar, pedile a un hablante nativo que revise el texto.</p>
+          )}
         </fieldset>
 
         <button onClick={generar} disabled={generando} className={`mt-7 w-full py-3 sm:w-auto ${BOTON_PRIMARIO}`}>

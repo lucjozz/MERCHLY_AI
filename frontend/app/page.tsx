@@ -26,6 +26,8 @@ import { mensajeDeErrorDePagina } from "@/lib/api/errores-pagina";
 import { redirect } from "next/navigation";
 import UsoDelPlan from "@/components/UsoDelPlan";
 import ProximasTemporadas from "@/components/ProximasTemporadas";
+import { HistorialAciertos, PrimeraVenta, Tendencias } from "@/components/crecimiento/TarjetasPanel";
+import { obtenerAciertos, obtenerPrimerosPasos, obtenerTendencias, type Aciertos, type Paso, type Tendencia } from "@/lib/api/crecimiento";
 import { obtenerTemporadas, type Temporada } from "@/lib/api/temporadas";
 import { obtenerOrganizacion, obtenerUsoPlan, type UsoPlan } from "@/lib/api/organizacion";
 import { obtenerUsuarioActual } from "@/lib/api/usuario";
@@ -37,23 +39,31 @@ export default async function Dashboard() {
   let recientes;
   let uso: UsoPlan | null = null;
   let temporadas: Temporada[] = [];
+  let pasos: Paso[] = [];
+  let aciertos: Aciertos | null = null;
+  let tendencias: Tendencia[] = [];
   let esBolivia = false;
   let irAOnboarding = false;
   let error: string | null = null;
 
   try {
-    const [usuario, organizacion] = await Promise.all([obtenerUsuarioActual(), obtenerOrganizacion()]);
-    // Primer ingreso del admin: completar el perfil del negocio.
+    // Todo en paralelo (antes eran 3 rondas una detrás de otra): el panel carga más rápido.
+    const [usuario, organizacion, r, rec, u, temp, ps, ac, tend] = await Promise.all([
+      obtenerUsuarioActual(),
+      obtenerOrganizacion(),
+      obtenerReporteAnalitica(),
+      listarProductosCandidatos(1, 5, undefined, "candidato"),
+      obtenerUsoPlan().catch(() => null),
+      obtenerTemporadas(),
+      obtenerPrimerosPasos(),
+      obtenerAciertos(),
+      obtenerTendencias(),
+    ]);
     esBolivia = organizacion.pais === "BO";
+    // Primer ingreso del admin: completar el perfil del negocio.
     irAOnboarding = usuario.rol === "admin_principal" && !organizacion.onboarding_completo;
-    if (!irAOnboarding) {
-      [reporte, recientes, uso] = await Promise.all([
-        obtenerReporteAnalitica(),
-        listarProductosCandidatos(1, 5, undefined, "candidato"),
-        obtenerUsoPlan().catch(() => null),
-      ]);
-      if (esBolivia) temporadas = await obtenerTemporadas();
-    }
+    [reporte, recientes, uso, pasos, aciertos, tendencias] = [r, rec, u, ps, ac, tend];
+    temporadas = esBolivia ? temp : [];
   } catch (e) {
     error = mensajeDeErrorDePagina(e);
   }
@@ -93,7 +103,14 @@ export default async function Dashboard() {
             descartados={conversion.descartado}
           />
 
+          <PrimeraVenta pasos={pasos} />
+
           <ProximasTemporadas temporadas={temporadas} />
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <HistorialAciertos aciertos={aciertos} />
+            <Tendencias tendencias={tendencias} />
+          </div>
 
           <section aria-labelledby="titulo-numeros">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">

@@ -51,6 +51,7 @@ class LogoutInput(EntradaEstricta):
 
 class GoogleLoginInput(EntradaEstricta):
     id_token: str = Field(min_length=20, max_length=4096)
+    codigo_referido: str | None = Field(default=None, max_length=20)
 
 
 class SesionOutput(BaseModel):

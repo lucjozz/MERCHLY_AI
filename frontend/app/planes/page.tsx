@@ -1,4 +1,6 @@
-import { Check, CreditCard, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CreditCard, Lock, QrCode, ShieldCheck, Sparkles } from "lucide-react";
+import TarjetaReferidos from "@/components/crecimiento/TarjetaReferidos";
+import { obtenerReferidos, type Referidos } from "@/lib/api/crecimiento";
 import PageHeader from "@/components/ui/PageHeader";
 import Card, { TituloCard } from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -49,7 +51,7 @@ const PLANES: Plan[] = [
     id: "emprendedor",
     nombre: "Emprendedor",
     para: "Para tiendas que ya venden",
-    precio: "Precio a definir",
+    precio: "Bs — a definir",
     destacado: true,
     incluye: ["Todo lo de Beta", "IA avanzada: mejores búsquedas y textos", "Más búsquedas y campañas por mes", "Soporte por email"],
   },
@@ -57,7 +59,7 @@ const PLANES: Plan[] = [
     id: "negocio",
     nombre: "Negocio",
     para: "Para equipos con varias personas",
-    precio: "Precio a definir",
+    precio: "Bs — a definir",
     incluye: ["Todo lo de Emprendedor", "IA premium: el modelo más potente", "Más usuarios y roles", "Soporte prioritario"],
   },
 ];
@@ -65,9 +67,10 @@ const PLANES: Plan[] = [
 export default async function Planes() {
   let usuario: UsuarioActual | undefined;
   let uso: UsoPlan | null = null;
+  let referidos: Referidos | null = null;
   let error: string | null = null;
   try {
-    [usuario, uso] = await Promise.all([obtenerUsuarioActual(), obtenerUsoPlan().catch(() => null)]);
+    [usuario, uso, referidos] = await Promise.all([obtenerUsuarioActual(), obtenerUsoPlan().catch(() => null), obtenerReferidos()]);
   } catch (e) {
     error = mensajeDeErrorDePagina(e);
   }
@@ -141,7 +144,13 @@ export default async function Planes() {
         <TituloCard descripcion="Así va a funcionar el cobro cuando lo activemos.">
           Pagos seguros
         </TituloCard>
-        <ul className="grid gap-4 text-sm sm:grid-cols-3">
+        <ul className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <li className="flex gap-3">
+            <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-acento-claro" aria-hidden="true" />
+            <span className="text-texto-2">
+              <span className="font-medium text-texto">En bolivianos y con QR.</span> Sin tarjeta internacional: pagás desde la app de tu banco.
+            </span>
+          </li>
           <li className="flex gap-3">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-acento-claro" aria-hidden="true" />
             <span className="text-texto-2">
@@ -170,6 +179,12 @@ export default async function Planes() {
             : " Cuando estén disponibles, el administrador de tu negocio va a poder elegir un plan."}
         </p>
       </Card>
+
+      {referidos && (
+        <div className="mt-6">
+          <TarjetaReferidos codigo={referidos.codigo} sumados={referidos.negocios_sumados} />
+        </div>
+      )}
     </>
   );
 }
