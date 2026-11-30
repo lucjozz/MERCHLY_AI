@@ -155,3 +155,35 @@ Lleva multi-tenancy y RLS igual que el resto, y borrado lógico. Pueden editar e
 # Resumen Ejecutivo para IA
 
 Dos vistas sobre la misma tabla: el inventario del dueño (costos, gastos, stock real y margen) y el catálogo público que usa la IA (solo productos publicados, sin datos privados; un test lo garantiza). Fotos re-codificadas, RLS y auditoría. El Sub-agente Catálogo depende del Agente de Marketing, se carga solo cuando se usa y tiene tres funciones: textos únicos (propuesta que el dueño acepta), catálogo diseñado en PDF e imagen sin IA para dibujar, e importación de cualquier formato con vista previa obligatoria antes de guardar. Nivel 1: no publica ni cambia datos sin el dueño.
+
+---
+
+# Anexo — Implementación de A2 y A3 (2026-11-30, DEC-042)
+
+## Catálogo diseñado (A3)
+
+* **Código:** `services/catalogo/diseno.py` (dibujo) y `generar.py` (datos).
+* **Endpoint:** `GET /inventario/catalogo-diseno?formato=pdf|historia|post&incluir_agotados=`.
+  * Pueden usarlo los 4 roles.
+  * Tope de 30 catálogos por hora y negocio.
+  * Respuesta con `no-store`.
+* **Datos:** solo productos publicados y con stock (los agotados, si el dueño lo elige), con la primera foto de cada uno. Nunca costos ni stock real.
+* **Topes:** 60 productos en el PDF, 6 en la historia y 4 en el post.
+* **Técnica:** Pillow, con el PDF armado de páginas en imagen. ReportLab se usa solo por sus fuentes Vera, que tienen tildes y ñ. Cambio respecto de la sección 3.2: un solo motor de dibujo, por simplicidad.
+* **Único:** la paleta (8 opciones) y la plantilla (2) salen del hash del id del negocio.
+* **Logo propio:** pendiente (todavía no existe en Configuración).
+* **Pantalla:** `/catalogo`, sección "Catálogo con diseño".
+
+## Importar PDF, Word y fotos (A2)
+
+* **Código:** `services/catalogo/importar.py`.
+* **Word:** XML leído con `defusedxml`. Si trae una tabla con encabezado, se usa el mismo mapeo de columnas que el Excel.
+* **PDF con texto:** `pypdf`, hasta 30 páginas.
+* **Sin IA:** un lector por reglas toma las líneas con precio. Prefiere el número con moneda y marca todo para revisar.
+* **Con IA:** OpenAI con salida estructurada.
+  * El texto del archivo va delimitado como dato no confiable.
+  * Las fotos y los PDF escaneados se mandan como archivo.
+  * Lo dudoso queda vacío y marcado.
+  * Tope de 20 importaciones por día y negocio.
+* **Fotos del celular:** se achican en el navegador antes de subirlas.
+* **Lo que falta:** la función 1 (textos únicos por producto) necesita clave de IA y queda para cuando se carguen las claves.

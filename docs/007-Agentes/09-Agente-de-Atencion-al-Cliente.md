@@ -198,3 +198,61 @@ El Agente de Atención al Cliente es un orquestador que, en cada mensaje, llama 
   * Fase B: Canales (WhatsApp, Instagram y Facebook) y Yango.
   * A6: Visión.
   * Búsqueda semántica con pgvector, cuando haya claves de IA.
+
+---
+
+# Anexo — Visión y Fase B (2026-11-30, DEC-042)
+
+## Visión (A6) — `services/atencion/vision.py`
+
+1. **Huella de imagen (dHash de 64 bits)** contra las fotos del catálogo público, sin IA:
+   * hasta 6 bits distintos: confianza **alta**;
+   * hasta 12: confianza **media**.
+
+   Reconoce las capturas de los posts y estados del propio negocio.
+2. **Con clave de IA:** el modelo multimodal compara la foto con los 8 candidatos más parecidos. El esquema de salida es fijo (índice y confianza).
+3. **Respuesta armada con datos del catálogo** (no la redacta la IA):
+   * alta: "¡Sí! Es…";
+   * media: "¿Es este?";
+   * baja: pide detalles.
+4. **La foto del comprador NO se guarda.** El mensaje solo lleva la marca `foto_comprador`.
+
+## Canales (Fase B) — `services/canales/`, `api/canales.py`
+
+* **Tabla `canales_conectados`** (migración 202612020001):
+  * RLS forzado;
+  * token cifrado con AES-GCM atado a la organización y al canal;
+  * un número o página pertenece a un solo negocio (índice único).
+* **Webhook `/webhooks/meta`**, que en la web es `/api/webhooks/meta` y se reenvía tal cual:
+  * firma obligatoria;
+  * sin `META_APP_SECRET` falla cerrado (401);
+  * descarta los repetidos (idempotencia) y los mensajes de más de 24 h;
+  * queda exento del límite por IP, porque lo protege la firma.
+* **Ruteo:** la función `organizacion_de_canal()` es `SECURITY DEFINER`, pertenece al rol sin login `merchly_agregados` y devuelve solo el `organizacion_id`.
+* **Procesamiento en segundo plano:**
+  * si el asistente está apagado, el plan no lo incluye o se pasó la cuota, se guarda el mensaje y se avisa al vendedor;
+  * si no, el orquestador responde por el mismo canal: texto, QR y fotos (convertidas a JPEG para WhatsApp).
+* **Fotos entrantes:** se bajan solo de dominios de Meta (evita SSRF), con tope de 5 MB, y se re-codifican.
+* **Respuesta del vendedor desde la app:** también sale por el canal. Si Meta la rechaza (por ejemplo, fuera de la ventana de 24 h de WhatsApp), devuelve 502 y no se guarda.
+* **Pantalla `/atencion/canales`:**
+  * conectar o desconectar requiere re-verificación;
+  * el token nunca vuelve a mostrarse, solo sus últimos 4 caracteres.
+
+## Yango — `services/canales/yango.py`
+
+* Cuando el comprador comparte su ubicación por WhatsApp o Messenger, el canal deja las coordenadas en el mensaje.
+* `cotizar_envio` usa Yango primero si el negocio lo conectó y cargó el punto de retiro (`atencion_config.origen_lat` y `origen_lon`).
+* Solo devuelve el monto en la moneda del negocio. Si Yango falla o cobra en otra moneda, se usan las zonas.
+* No crea envíos. El monto pasa por la guardia como cualquier otro, y el pedido sigue usando la tarifa por zona (el vendedor confirma).
+
+## Para encenderlo en producción
+
+1. Crear la app en Meta for Developers y verificar el negocio.
+2. Pedir los permisos `whatsapp_business_messaging`, `pages_messaging` e `instagram_manage_messages`.
+3. Configurar el webhook con `https://<dominio>/api/webhooks/meta` y el `META_VERIFY_TOKEN`.
+4. Cargar `META_APP_SECRET` y `META_VERIFY_TOKEN` en Render.
+5. Cada negocio conecta su número o página en `/atencion/canales`, con un token de usuario del sistema.
+6. Yango: pedir las credenciales a Yango Bolivia y confirmar `YANGO_API_URL`.
+
+**Probado:** tests unitarios y contra Postgres real, con Meta y Yango simulados.
+**No probado:** con Meta ni Yango de verdad, porque faltan las cuentas.

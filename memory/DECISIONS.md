@@ -895,3 +895,32 @@ Confianza, principiantes, marketing listo y comunidad (`docs/004-Backend/06`), t
 Estado:
 
 **Pedido por Daniel el 2026-11-30. Pendiente visto bueno del CTO (montos de planes y premio de referidos).**
+
+## DEC-042
+
+Fecha:
+
+2026-11-30
+
+Decisión:
+
+Lanzar con los sub-agentes que faltaban (pedido de Daniel: "quiero lanzarla con esto"):
+
+1. **Catálogo diseñado (A3):** PDF A4, historia 1080×1920 y post 1080×1080 con la cara pública del inventario. Paleta y plantilla según el negocio. Dibujado con Pillow; las fuentes con tildes y ñ salen de `reportlab`.
+2. **Importar PDF, Word y fotos (A2):** Word y PDF con texto se leen por reglas sin IA. Con clave de OpenAI, la IA estructura el texto y lee fotos y PDF escaneados (tope de 20 por día y negocio). Siempre con vista previa.
+3. **Visión (A6):** reconoce la foto del comprador con una huella de imagen (sin IA) y, si hay clave, con el modelo multimodal. Responde solo con precio y disponibles reales. La foto no se guarda.
+4. **Canales (Fase B):** WhatsApp Cloud API, Messenger e Instagram con la misma app de Meta.
+   * Token cifrado por negocio.
+   * Webhook firmado (`X-Hub-Signature-256`), con repetidos y viejos descartados.
+   * Ruteo con una función `SECURITY DEFINER` que solo devuelve el `organizacion_id`.
+   * Las respuestas del vendedor también salen por el canal.
+5. **Yango (Fase B):** solo cotiza (`check-price`) cuando el comprador comparte su ubicación y el negocio conectó Yango y cargó su local. No crea envíos. Si falla, se usan las tarifas por zona.
+
+Estado:
+
+**Código y tests listos. Para usarlos en vivo faltan cuentas externas:**
+* Meta: app verificada, permisos `whatsapp_business_messaging`, `pages_messaging` e `instagram_manage_messages`, y `META_APP_SECRET` / `META_VERIFY_TOKEN`.
+* Yango Bolivia: credenciales y confirmación de la URL de la API.
+* Clave de OpenAI.
+
+Pendiente visto bueno del CTO.

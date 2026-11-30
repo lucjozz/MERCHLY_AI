@@ -256,3 +256,9 @@ Ninguno.
 * Guardia de montos: los números nunca salen del modelo.
 * Simulador de chat dentro de la app.
 * Siguiente: sub-agentes de Catálogo (A2 y A3); Visión (A6); Fase B con WhatsApp.
+
+## Lanzamiento con sub-agentes completos (DEC-042, 2026-11-30)
+
+* Catálogo diseñado (A3), importación de PDF, Word y fotos (A2), Visión (A6), canales de WhatsApp, Instagram y Messenger, y cotización con Yango (Fase B).
+* Migración nueva: 202612020001 (`canales_conectados` y punto de retiro).
+* Para usarlo en vivo faltan: la app de Meta verificada, las credenciales de Yango Bolivia y la clave de OpenAI.

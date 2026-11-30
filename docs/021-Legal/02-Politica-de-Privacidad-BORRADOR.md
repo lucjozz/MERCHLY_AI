@@ -34,6 +34,8 @@ Para prestar el Servicio usamos proveedores que procesan datos por cuenta nuestr
 * **Inteligencia artificial:** Google (Gemini) y OpenAI. Se les envían solo los datos necesarios para cada pedido (por ejemplo la categoría, el rubro y los datos de los productos de **tu** negocio); nunca contraseñas, tokens ni datos de otros negocios. Con OpenAI las solicitudes se hacen con almacenamiento desactivado (`store=false`).
 * **Email:** [Resend] para avisos de cuenta (por ejemplo, restablecer la contraseña).
 * **Google Sign-In**, si elegís entrar con Google.
+* **Meta (WhatsApp, Instagram y Messenger)**, si el negocio conecta esos canales: los mensajes de sus compradores pasan por Meta. El token de cada negocio se guarda cifrado.
+* **Yango Delivery**, si el negocio lo conecta: para cotizar un envío se le mandan solo las coordenadas del local y las que compartió el comprador.
 
 [Transferencia internacional de datos: base legal y garantías — a definir por el abogado].
 
@@ -41,6 +43,7 @@ Para prestar el Servicio usamos proveedores que procesan datos por cuenta nuestr
 
 * Datos de cuenta y del negocio: mientras la cuenta esté activa y [plazo] después de la baja.
 * Registro de actividad de seguridad: 24 meses.
+* Fotos que manda un comprador para preguntar por un producto: no se guardan; se usan solo para esa consulta.
 * Mensajes de compradores: 12 meses; después se borran y el nombre, el teléfono y la dirección de los pedidos se anonimizan (los montos se conservan para la contabilidad).
 * Copias de seguridad cifradas: hasta 12 meses según la política de retención.
 
