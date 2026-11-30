@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.auth import normalizar_email
-from app.schemas.base import EntradaEstricta
+from app.schemas.base import EntradaEstricta, NombreSeguro
 
 Rol = Literal["admin_principal", "responsable_tecnico", "responsable_negocio", "usuario_operativo"]
 
@@ -66,5 +66,5 @@ class AceptarInvitacionEntrada(EntradaEstricta):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
 
     token: str = Field(min_length=12, max_length=40)  # código de invitación (con o sin guiones)
-    nombre: str = Field(min_length=2, max_length=120)
+    nombre: NombreSeguro = Field(min_length=2, max_length=120)
     password: str = Field(min_length=12, max_length=128)

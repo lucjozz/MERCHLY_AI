@@ -212,7 +212,10 @@ async def usuario_desde_google(
         else:
             if not get_settings().registro_abierto:
                 raise RegistroCerradoError()
-            nombre_limpio = (nombre or email.split("@")[0]).strip()[:120] or "Usuario"
+            # El nombre de Google lo elige la persona: se limpia igual que el de cualquier formulario.
+            from app.schemas.base import limpiar_nombre
+
+            nombre_limpio = limpiar_nombre(nombre or email.split("@")[0])[:120] or "Usuario"
             from app.services.crecimiento import organizacion_por_codigo
 
             organizacion = Organizacion(

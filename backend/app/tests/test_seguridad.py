@@ -484,3 +484,18 @@ def test_url_gigante_414_y_log_recortado() -> None:
                                  ("1.2.3.4", "GET", "/x?b=" + "a" * 5000, "1.1", 414), None)
     RecortarUrlEnLogs().filter(registro)
     assert len(registro.getMessage()) < 400
+
+
+def test_nombres_sin_scripts_ni_caracteres_invisibles() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.schemas.base import limpiar_nombre
+    from app.schemas.organizacion import PerfilEntrada
+
+    for malo in ("<script>alert(1)</script>", "Tienda <img src=x onerror=alert(1)>", "a>"):
+        with pytest.raises(ValidationError):
+            PerfilEntrada(nombre=malo, pais="BO", rubro="ferretería")
+    assert PerfilEntrada(nombre="Ferretería Don Ñato", pais="BO", rubro="ferretería").nombre == "Ferretería Don Ñato"
+    assert limpiar_nombre("Ana‮gpj.exe") == "Anagpj.exe"  # sin el carácter que invierte el texto
+    assert limpiar_nombre("<b>Juan</b>") == "bJuan/b"  # nombre de Google: se limpia, no se rechaza

@@ -7,15 +7,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.base import EntradaEstricta
+from app.schemas.base import EntradaEstricta, NombreSeguro
 
 
 class PerfilEntrada(EntradaEstricta):
     """Perfil que completa el admin en el onboarding o en Configuración."""
 
-    nombre: str = Field(min_length=2, max_length=120)
+    nombre: NombreSeguro = Field(min_length=2, max_length=120)
     pais: str = Field(min_length=2, max_length=2)
-    rubro: str = Field(min_length=2, max_length=120)
+    rubro: NombreSeguro = Field(min_length=2, max_length=120)
     presupuesto_mensual: Decimal | None = Field(default=None, ge=0, le=Decimal("100000000"))
     moneda: Literal["BOB", "USD"] = "BOB"
     # None = automático: se usa el tipo de cambio oficial del BCB (DEC-035).
