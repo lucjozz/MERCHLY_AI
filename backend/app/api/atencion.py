@@ -42,12 +42,17 @@ from app.schemas.atencion import (
     ZonaSalida,
     ZonasEntrada,
 )
+from app.services import dos_pasos
 from app.services.atencion import configuracion, conversaciones, venta
 from app.services.atencion.orquestador import procesar_mensaje
-from app.services import dos_pasos
 from app.services.auditoria import registrar_evento
+from app.services.imagenes import (
+    MAX_BYTES_ENTRADA,
+    ImagenInvalidaError,
+    decodificar_base64,
+    recodificar,
+)
 from app.services.limites import RedisError
-from app.services.imagenes import ImagenInvalidaError, decodificar_base64, recodificar
 from app.services.planes import plan_de_organizacion, plan_incluye_atencion
 
 router = APIRouter(prefix="/atencion", tags=["atencion"])
@@ -210,7 +215,14 @@ async def simulador(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NO_CONVERSACION)
     await aplicar_cuota(redis, f"atencion_conv:{conversacion.id}", usuario.organizacion_id,
                         get_settings().cuota_atencion_por_conversacion_hora)
-    resultado = await procesar_mensaje(db_session, conversacion, entrada.texto, simulado=True)
+    foto = None
+    if entrada.imagen_base64:
+        try:
+            foto = recodificar(decodificar_base64(entrada.imagen_base64, MAX_BYTES_ENTRADA))
+        except ImagenInvalidaError as error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
+    texto = entrada.texto.strip() or "[Foto]"
+    resultado = await procesar_mensaje(db_session, conversacion, texto, simulado=True, foto=foto)
     return SimuladorSalida(
         conversacion_id=conversacion.id, atendida_por=conversacion.atendida_por, proveedor=resultado.proveedor,
         mensajes=[MensajeSalida.model_validate(m) for m in resultado.mensajes],

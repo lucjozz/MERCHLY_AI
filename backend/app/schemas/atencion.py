@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.base import EntradaEstricta
 
@@ -95,8 +95,16 @@ class MensajeVendedorEntrada(EntradaEstricta):
 
 class SimuladorEntrada(EntradaEstricta):
     conversacion_id: uuid.UUID | None = None
-    texto: str = Field(min_length=1, max_length=1000)
+    texto: str = Field(default="", max_length=1000)
     nombre: str | None = Field(default=None, max_length=120)
+    # Foto del comprador (sub-agente Visión). El navegador la achica antes; no se guarda.
+    imagen_base64: str | None = Field(default=None, min_length=100, max_length=1_000_000)
+
+    @model_validator(mode="after")
+    def _texto_o_foto(self):
+        if not self.texto.strip() and not self.imagen_base64:
+            raise ValueError("Escribí un mensaje o mandá una foto.")
+        return self
 
 
 class SimuladorSalida(BaseModel):

@@ -32,6 +32,8 @@ export default function BurbujaMensaje({ mensaje }: { mensaje: Mensaje }) {
               ) : a.tipo === "producto" && a.foto_id ? (
                 // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el BFF con sesión
                 <img key={i} src={urlFoto(a.foto_id)} alt="Foto del producto" className="h-24 w-24 rounded-lg object-cover" />
+              ) : a.tipo === "foto_comprador" ? (
+                <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-superficie-2 px-2 py-1 text-xs text-texto-2">📷 Foto (no se guarda)</span>
               ) : null
             )}
           </div>

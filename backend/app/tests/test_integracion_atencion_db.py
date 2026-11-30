@@ -270,3 +270,52 @@ async def test_confirmaciones_simultaneas_descuentan_una_sola_vez(mundo, fabrica
     assert resultados == ["409", "409", "409", "409", "ok"]
     final = await _producto(fabrica, org, p.id)
     assert final.stock == 1 and final.stock_reservado == 0
+
+
+def _imagen(semilla: int, lado: int = 400, formato: str = "WEBP") -> bytes:
+    import io
+    import random
+
+    from PIL import Image, ImageDraw
+
+    rnd = random.Random(semilla)
+    im = Image.new("RGB", (400, 400), "white")
+    d = ImageDraw.Draw(im)
+    for _ in range(25):
+        x, y = rnd.randrange(400), rnd.randrange(400)
+        d.rectangle((x, y, x + 100, y + 80), fill=tuple(rnd.randrange(256) for _ in range(3)))
+    im = im.resize((lado, lado))
+    salida = io.BytesIO()
+    im.save(salida, formato, quality=70)
+    return salida.getvalue()
+
+
+async def test_vision_reconoce_la_foto_del_catalogo_sin_ia(mundo, fabrica) -> None:
+    from app.services.imagenes import recodificar
+
+    org = mundo["a"]
+    pid = await _preparar(fabrica, org, completar_ventas=False)
+    async with await _sesion(fabrica, org) as s:
+        await inventario.agregar_foto(s, org, pid, recodificar(_imagen(7)))
+        await s.commit()
+    conv = await _conversacion(fabrica, org)
+
+    captura = recodificar(_imagen(7, lado=280, formato="JPEG"))  # la misma foto, achicada y comprimida (captura de un estado)
+    async with await _sesion(fabrica, org) as s:
+        c = await s.merge(conv)
+        r = await procesar_mensaje(s, c, "¿tenés esto?", simulado=True, foto=captura)
+    respuesta = r.mensajes[-1]
+    assert r.proveedor == "vision" and respuesta.texto.startswith("¡Sí! Es Taladro")
+    assert "450" in respuesta.texto and "250" not in respuesta.texto  # precio público, nunca el costo
+    assert any(a.get("producto_id") == str(pid) for a in respuesta.adjuntos)
+    assert r.mensajes[0].adjuntos == [{"tipo": "foto_comprador"}]  # la foto no se guarda, solo la marca
+
+    async with await _sesion(fabrica, org) as s:  # otra foto cualquiera: pide detalles, no inventa
+        c = await s.merge(conv)
+        r = await procesar_mensaje(s, c, "[Foto]", simulado=True, foto=recodificar(_imagen(99)))
+    assert "no encuentro" in r.mensajes[-1].texto
+
+    async with await _sesion(fabrica, mundo["b"]) as s:  # B no reconoce productos de A
+        from app.services.atencion.vision import reconocer
+
+        assert (await reconocer(s, mundo["b"], captura)).producto is None

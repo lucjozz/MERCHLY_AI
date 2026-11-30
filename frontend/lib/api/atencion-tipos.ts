@@ -23,7 +23,7 @@ export interface ZonaEnvio {
 }
 
 export interface Adjunto {
-  tipo: "qr" | "producto";
+  tipo: "qr" | "producto" | "foto_comprador";
   qr_id?: string;
   producto_id?: string;
   foto_id?: string;

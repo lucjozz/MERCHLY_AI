@@ -13,8 +13,12 @@ export interface RespuestaSimulador {
   mensajes: Mensaje[];
 }
 
-export const enviarAlSimulador = (texto: string, conversacionId: string | null) =>
-  post<RespuestaSimulador>("/atencion/simulador", { texto, conversacion_id: conversacionId });
+export const enviarAlSimulador = (texto: string, conversacionId: string | null, imagenBase64?: string) =>
+  post<RespuestaSimulador>("/atencion/simulador", {
+    texto,
+    conversacion_id: conversacionId,
+    ...(imagenBase64 ? { imagen_base64: imagenBase64 } : {}),
+  });
 
 export const responderComoVendedor = (conversacionId: string, texto: string) =>
   post<Mensaje>(`/atencion/conversaciones/${conversacionId}/mensajes`, { texto });

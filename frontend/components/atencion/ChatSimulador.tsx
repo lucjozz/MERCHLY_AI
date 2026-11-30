@@ -6,11 +6,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, RotateCcw, Send } from "lucide-react";
+import { Camera, Loader2, RotateCcw, Send } from "lucide-react";
 import BurbujaMensaje from "@/components/atencion/BurbujaMensaje";
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO, CAMPO } from "@/components/ui/estilos";
 import type { Mensaje } from "@/lib/api/atencion-tipos";
 import { enviarAlSimulador } from "@/lib/api/atencion-acciones";
+import { achicarFoto } from "@/lib/api/inventario-acciones";
 
 const EJEMPLOS = ["Hola", "¿Qué venden?", "¿Tenés taladro de 800 W?", "Lo quiero, con envío a Equipetrol", "Ya pagué", "¿Me hacés un descuento?"];
 
@@ -29,14 +30,25 @@ export default function ChatSimulador({ proveedor }: { proveedor: string }) {
     fin.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes]);
 
-  async function enviar(valor: string) {
+  async function enviarFoto(archivos: FileList | null) {
+    const archivo = archivos?.[0];
+    if (!archivo || enviando) return;
+    try {
+      const dataUrl = await achicarFoto(archivo);
+      await enviar(texto, dataUrl.split(",", 2)[1]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo leer la foto.");
+    }
+  }
+
+  async function enviar(valor: string, imagenBase64?: string) {
     const limpio = valor.trim();
-    if (!limpio || enviando) return;
+    if ((!limpio && !imagenBase64) || enviando) return;
     setError(null);
     setEnviando(true);
     setTexto("");
     try {
-      const r = await enviarAlSimulador(limpio, conversacionId);
+      const r = await enviarAlSimulador(limpio, conversacionId, imagenBase64);
       setConversacionId(r.conversacion_id);
       setAtendidaPor(r.atendida_por);
       setMensajes((m) => [...m, ...r.mensajes]);
@@ -79,6 +91,11 @@ export default function ChatSimulador({ proveedor }: { proveedor: string }) {
         {error && <p role="alert" className="border-t border-borde px-4 py-2 text-sm text-rojo">{error}</p>}
         <form onSubmit={(e) => { e.preventDefault(); enviar(texto); }} className="flex gap-2 border-t border-borde p-3">
           <label htmlFor="sim-texto" className="sr-only">Mensaje del comprador</label>
+          <label className={`${BOTON_SECUNDARIO} cursor-pointer`} title="Mandar una foto como cliente">
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Mandar una foto</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={enviando} onChange={(e) => { enviarFoto(e.target.files); e.target.value = ""; }} />
+          </label>
           <input id="sim-texto" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} placeholder="Escribí como un cliente…" className={CAMPO} disabled={enviando} autoComplete="off" />
           <button type="submit" className={BOTON_PRIMARIO} disabled={enviando || !texto.trim()} aria-label="Enviar">
             <Send className="h-4 w-4" aria-hidden="true" />

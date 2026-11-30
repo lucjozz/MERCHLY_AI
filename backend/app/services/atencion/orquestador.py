@@ -20,10 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.models.atencion import Conversacion, Mensaje
 from app.models.organizacion import Organizacion
+from app.services.atencion import guardia, stock, vision
 from app.services.atencion.configuracion import obtener_config
 from app.services.atencion.conversaciones import agregar_mensaje, historial, notificar
-from app.services.atencion import guardia
-from app.services.atencion import stock
 from app.services.atencion.herramientas import Herramientas
 from app.services.atencion.venta import vencer_reservas
 from app.services.planes import modelo_para
@@ -67,14 +66,43 @@ def elegir_proveedor(plan: str):
     return ProveedorAtencionSimulado()
 
 
+def _cliente_vision(plan: str):
+    """(cliente, modelo) de IA multimodal, o (None, None) sin clave: Visión igual reconoce por huella."""
+    settings = get_settings()
+    if not settings.openai_api_key:
+        return None, None
+    from openai import AsyncOpenAI
+
+    return AsyncOpenAI(api_key=settings.openai_api_key, timeout=30.0, max_retries=0), modelo_para("atencion", plan)
+
+
+async def _responder_foto(db_session: AsyncSession, h: Herramientas, foto: bytes, plan: str) -> str:
+    """Respuesta del sub-agente Visión: solo datos del catálogo público (precio y disponibles reales)."""
+    cliente, modelo = _cliente_vision(plan)
+    r = await vision.reconocer(db_session, h.organizacion_id, foto, cliente, modelo)
+    if r.producto is None:
+        return ("Recibí tu foto, pero no encuentro ese producto en nuestro catálogo. "
+                "¿Me contás qué es (marca, modelo o medida) y lo busco?")
+    p = r.producto
+    h._mostrar([p])
+    precio = h._monto(p.precio_venta) if p.precio_venta is not None else "precio a confirmar"
+    if r.nivel == "alta":
+        stock_txt = f"Tenemos {p.disponibles} disponible{'s' if p.disponibles != 1 else ''}." if p.disponibles > 0 else "Ahora está agotado."
+        return f"¡Sí! Es {p.nombre}, a {precio}. {stock_txt} ¿Lo querés?"
+    return f"¿Es este? {p.nombre}, a {precio}. Te mando la foto para que confirmes."
+
+
 async def procesar_mensaje(
-    db_session: AsyncSession, conversacion: Conversacion, texto: str, simulado: bool, proveedor=None
+    db_session: AsyncSession, conversacion: Conversacion, texto: str, simulado: bool, proveedor=None,
+    foto: bytes | None = None,
 ) -> Resultado:
+    """``foto``: imagen del comprador YA re-codificada (WebP limpio). No se guarda."""
     org_id: uuid.UUID = conversacion.organizacion_id
     organizacion = await db_session.get(Organizacion, org_id)
     mensajes_previos = await historial(db_session, conversacion, limite=12)
     previos = [(m.rol, m.texto) for m in mensajes_previos]
-    nuevos = [await agregar_mensaje(db_session, conversacion, "comprador", texto, simulado=simulado)]
+    adjuntos_comprador = [{"tipo": "foto_comprador"}] if foto else []
+    nuevos = [await agregar_mensaje(db_session, conversacion, "comprador", texto, adjuntos_comprador, simulado=simulado)]
 
     if conversacion.atendida_por == "humano":
         await db_session.commit()
@@ -87,6 +115,12 @@ async def procesar_mensaje(
     proveedor = proveedor or elegir_proveedor(getattr(organizacion, "plan", "beta"))
     h = Herramientas(db_session, conversacion, getattr(organizacion, "moneda", "BOB") or "BOB", simulado)
     h.ultimos_productos = await _productos_recientes(db_session, org_id, mensajes_previos)
+
+    if foto:
+        respuesta = await _responder_foto(db_session, h, foto, getattr(organizacion, "plan", "beta"))
+        nuevos.append(await agregar_mensaje(db_session, conversacion, "agente", respuesta, h.adjuntos, simulado=simulado))
+        await db_session.commit()
+        return Resultado(mensajes=nuevos, proveedor="vision")
 
     try:
         respuesta = await proveedor.responder(texto, previos, h, presentacion, config.info_negocio or "")
