@@ -30,7 +30,7 @@ Lista única de lo que falta para poner MERCHLY AI en producción. Separa lo que
 | 1 | Secretos fuera de Git | ✅ gitleaks: historial limpio (276 commits). Secretos locales rotados y generados con `secrets.token_urlsafe`. Pre-commit y CI con gitleaks configurados. ⏳ Rotar la contraseña del admin y activar secret scanning en GitHub (manual). |
 | 2 | Queries parametrizadas | ✅ Sin SQL crudo con datos de usuario; regla bandit S608 en CI; tests de inyección. |
 | 3 | Cloudflare / WAF | ⏳ Requiere dominio y hosting (manual + config). El código ya soporta `CF-Connecting-IP` con `CONFIAR_PROXY`. |
-| 4 | Backups y restauración | ⏳ Requiere almacenamiento externo (manual). Hay backup local pre-migración en `C:\Users\DANXX\Documents\MERCHLY_backups`. |
+| 4 | Backups y restauración | ⏳ Requiere almacenamiento externo (manual). Hay un backup local pre-migración en la PC de desarrollo (fuera del repo). |
 | 5 | Contraseñas | ✅ bcrypt 12, política 12+ caracteres y ≤ 72 bytes, tiempo constante, emails en minúsculas, re-hash, seed con getpass y `--rotar`. |
 | 6 | Row-Level Security | ✅ Organizaciones + RLS con FORCE + rol sin privilegios; suite de aislamiento contra Postgres real. |
 | 7 | Autenticación y cookies | ✅ Todo exige login; BFF con cookies HttpOnly, `__Host-` y Secure en producción; CSRF por Origin + SameSite; guard en `proxy.ts`; 401 → login, 403 → "sin permiso". |
