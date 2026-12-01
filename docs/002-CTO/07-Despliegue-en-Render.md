@@ -34,7 +34,7 @@ related:
    * `CORS_ORIGENES` y `APP_URL`: `https://tudominio.com`.
    * `GOOGLE_CLIENT_ID` y `NEXT_PUBLIC_GOOGLE_CLIENT_ID`: el Client ID de Google. Agregar `https://tudominio.com` en "Orígenes autorizados" de Google Cloud.
    * `GEMINI_API_KEY`, `OPENAI_API_KEY`, `RESEND_API_KEY`, `EMAIL_REMITENTE` (ej.: `MERCHLY AI <no-responder@tudominio.com>`).
-   * `NEXT_PUBLIC_SOPORTE_WHATSAPP`: `59163628429`.
+   * `NEXT_PUBLIC_SOPORTE_WHATSAPP`: el número de soporte con código de país y sin `+` (ej.: `591XXXXXXXX`). No se escribe acá: va solo en el panel de Render.
 4. Después del primer despliegue (cuando la migración ya creó el rol `merchly_app`): copiar la `connectionString` de la base, cambiar el usuario `merchly` por `merchly_app` y la contraseña por el valor de `DB_APP_PASSWORD`, y guardarla en `DATABASE_URL` del backend. Volver a desplegar.
 5. **Dominio:** comprarlo en Cloudflare. En Render (merchly-web → Settings → Custom Domains) agregar el dominio y copiar el registro DNS que indica en Cloudflare, con el **proxy activado** (nube naranja).
 6. **Cloudflare:**
