@@ -6,6 +6,7 @@ respuestas en streaming.
 
 import json
 import logging
+import re
 import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -61,6 +62,8 @@ class HeadersDeSeguridadMiddleware:
 
 
 MAX_URL_BYTES = 4096
+_NUL_JSON = re.compile(rb"(?<!\\)(?:\\\\)*\\u0000", re.IGNORECASE)  # "\u0000" en el JSON (no "\\u0000")
+_SENSIBLES = re.compile(r"((?:hub\.)?verify_token|access_token|token|code|codigo|password|key)=[^&\s]*", re.IGNORECASE)
 
 
 class RecortarUrlEnLogs(logging.Filter):
@@ -69,8 +72,11 @@ class RecortarUrlEnLogs(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str) and len(args[2]) > 300:
-            record.args = (*args[:2], args[2][:300] + "…[recortada]", *args[3:])
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            ruta = _SENSIBLES.sub(lambda m: m.group(1) + "=***", args[2])  # tokens en la URL (p. ej. hub.verify_token de Meta)
+            if len(ruta) > 300:
+                ruta = ruta[:300] + "…[recortada]"
+            record.args = (*args[:2], ruta, *args[3:])
         return True
 
 
@@ -80,6 +86,12 @@ class LimiteDeBodyMiddleware:
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app
         self.max_bytes = max_bytes
+
+    async def _rechazar_nulo(self, send: Send) -> None:
+        cuerpo = json.dumps({"detail": "El texto tiene un carácter inválido (nulo)."}).encode()
+        await send({"type": "http.response.start", "status": 422,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(cuerpo)).encode())]})
+        await send({"type": "http.response.body", "body": cuerpo})
 
     async def _rechazar(self, send: Send) -> None:
         cuerpo = json.dumps({"detail": "El cuerpo de la solicitud es demasiado grande."}).encode()
@@ -114,17 +126,39 @@ class LimiteDeBodyMiddleware:
                     await self._rechazar(send)
                     return
 
+        # Carácter nulo en la URL: Postgres no lo acepta en textos y rompía el pedido (500).
+        url = (scope.get("raw_path") or b"") + b"?" + (scope.get("query_string") or b"")
+        if b"%00" in url or b"\x00" in url:
+            await self._rechazar_nulo(send)
+            return
+
+        # El cuerpo se lee entero (ya está acotado a max_bytes) para revisarlo antes de que llegue a la app.
+        partes: list[bytes] = []
         recibidos = 0
+        while True:
+            mensaje = await receive()
+            if mensaje["type"] != "http.request":
+                break
+            recibidos += len(mensaje.get("body", b""))
+            if recibidos > self.max_bytes:
+                await self._rechazar(send)
+                return
+            partes.append(mensaje.get("body", b""))
+            if not mensaje.get("more_body", False):
+                break
+        cuerpo_total = b"".join(partes)
+        if b"\x00" in cuerpo_total or _NUL_JSON.search(cuerpo_total):
+            await self._rechazar_nulo(send)
+            return
+        entregado = False
         respuesta_iniciada = False
 
         async def _receive() -> Message:
-            nonlocal recibidos
-            mensaje = await receive()
-            if mensaje["type"] == "http.request":
-                recibidos += len(mensaje.get("body", b""))
-                if recibidos > self.max_bytes:
-                    raise _BodyDemasiadoGrande()
-            return mensaje
+            nonlocal entregado
+            if not entregado:
+                entregado = True
+                return {"type": "http.request", "body": cuerpo_total, "more_body": False}
+            return await receive()
 
         async def _send(message: Message) -> None:
             nonlocal respuesta_iniciada

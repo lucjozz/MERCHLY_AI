@@ -161,7 +161,8 @@ async def desde_candidato(
 ) -> InventarioProducto | None:
     """Crea el producto en el inventario a partir de una sugerencia APROBADA. Precios convertidos a la moneda del negocio."""
     candidato = (
-        await db.execute(select(ProductoCandidato).where(ProductoCandidato.id == candidato_id, *_vigente(ProductoCandidato, org)))
+        # FOR UPDATE: dos clics a la vez no crean dos productos (el segundo espera y ve el primero).
+        await db.execute(select(ProductoCandidato).where(ProductoCandidato.id == candidato_id, *_vigente(ProductoCandidato, org)).with_for_update())
     ).scalar_one_or_none()
     if candidato is None:
         return None

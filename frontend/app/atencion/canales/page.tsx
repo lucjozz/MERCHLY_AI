@@ -21,8 +21,10 @@ export default async function AtencionCanales() {
   } catch (e) {
     error = mensajeDeErrorDePagina(e);
   }
+  // El dominio sale de la configuración (APP_URL), no del encabezado Host, que el visitante puede falsificar.
   const h = await headers();
-  const webhookUrl = `https://${h.get("host") ?? "tu-dominio"}/api/webhooks/meta`;
+  const base = process.env.APP_URL ?? `http://${h.get("host") ?? "localhost:3000"}`;
+  const webhookUrl = `${base.replace(/\/$/, "")}/api/webhooks/meta`;
   return (
     <>
       <EncabezadoAtencion actual="/atencion/canales" />

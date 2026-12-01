@@ -499,3 +499,44 @@ def test_nombres_sin_scripts_ni_caracteres_invisibles() -> None:
     assert PerfilEntrada(nombre="Ferretería Don Ñato", pais="BO", rubro="ferretería").nombre == "Ferretería Don Ñato"
     assert limpiar_nombre("Ana‮gpj.exe") == "Anagpj.exe"  # sin el carácter que invierte el texto
     assert limpiar_nombre("<b>Juan</b>") == "bJuan/b"  # nombre de Google: se limpia, no se rechaza
+
+
+def test_produccion_no_arranca_con_la_base_o_redis_expuestos() -> None:
+    from app.core.config import Settings
+
+    bueno = dict(
+        environment="production", jwt_secret_key="x" * 64, cifrado_clave="A" * 44,
+        database_url="postgresql://merchly_app:clave-larga-y-rara@db:5432/merchly",
+        database_url_migraciones="postgresql://merchly:otra-clave-rara@db:5432/merchly",
+        redis_url="redis://:clave-redis-rara@redis:6379/0", app_url="https://merchly.ai", cors_origenes="https://merchly.ai",
+    )
+    assert Settings(**bueno).problemas_de_seguridad() == []
+    for cambio in ({"database_url": "postgresql://merchly_app:merchly_app@db:5432/merchly"},
+                   {"database_url": "postgresql://postgres:clave-larga@db:5432/merchly"},
+                   {"database_url_migraciones": "postgresql://merchly_app:otra@db:5432/merchly"},
+                   {"redis_url": "redis://redis:6379/0"}, {"app_url": "http://merchly.ai"},
+                   {"cors_origenes": "https://merchly.ai,http://localhost:3000"}):
+        assert Settings(**(bueno | cambio)).problemas_de_seguridad(), cambio
+
+
+def test_tokens_en_la_url_no_quedan_en_los_logs() -> None:
+    import logging
+
+    from app.core.middleware import RecortarUrlEnLogs
+
+    r = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                          ("1.2.3.4", "GET", "/webhooks/meta?hub.mode=subscribe&hub.verify_token=SECRETO-META&hub.challenge=9", "1.1", 200), None)
+    RecortarUrlEnLogs().filter(r)
+    assert "SECRETO-META" not in r.getMessage() and "hub.verify_token=***" in r.getMessage() and "hub.challenge=9" in r.getMessage()
+
+
+def test_caracter_nulo_se_rechaza_antes_de_llegar_a_la_base() -> None:
+    from fastapi.testclient import TestClient
+
+    c = TestClient(app)
+    assert c.post("/auth/login", content=b'{"email":"a\u0000@b.com","password":"x"}',
+                  headers={"Content-Type": "application/json"}).status_code == 422
+    assert c.get("/inventario?buscar=a%00b").status_code == 422
+    # un "\u0000" escrito como texto (barra escapada) es válido y pasa
+    r = c.post("/inventario", content=b'{"nombre":"\\\\u0000x","stock":1}', headers={"Content-Type": "application/json"})
+    assert r.status_code == 401  # pasó el filtro (llega a pedir sesión)

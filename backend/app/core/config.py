@@ -170,6 +170,29 @@ class Settings(BaseSettings):
             )
         if self.es_produccion and self.exponer_docs:
             problemas.append("EXPONER_DOCS no puede estar activo en staging/producción.")
+        if self.es_produccion:
+            problemas.extend(self._problemas_de_produccion())
+        return problemas
+
+    def _problemas_de_produccion(self) -> list[str]:
+        """Lo que en local está bien pero en internet abre la puerta a la base de datos."""
+        from urllib.parse import urlparse
+
+        problemas = []
+        app_db = urlparse(self.database_url)
+        if (app_db.password or "") in ("", "merchly", "merchly_app", "postgres", "password", "cambiar"):
+            problemas.append("DATABASE_URL usa una contraseña vacía o de ejemplo.")
+        if app_db.username in ("postgres", "merchly"):
+            problemas.append("La app no puede conectarse como dueña de la base: usá el rol merchly_app (sujeto a RLS).")
+        if self.database_url_migraciones and urlparse(self.database_url_migraciones).username == app_db.username:
+            problemas.append("DATABASE_URL y DATABASE_URL_MIGRACIONES usan el mismo rol: la app quedaría con permisos de dueño.")
+        redis = urlparse(self.redis_url)
+        if not redis.password:
+            problemas.append("REDIS_URL no tiene contraseña.")
+        if not self.app_url.startswith("https://"):
+            problemas.append("APP_URL tiene que ser https:// en producción (links de restablecer contraseña).")
+        if any(o.startswith("http://") for o in self.lista_cors_origenes):
+            problemas.append("CORS_ORIGENES no puede tener orígenes http:// en producción.")
         return problemas
 
 

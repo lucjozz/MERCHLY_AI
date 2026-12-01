@@ -137,3 +137,43 @@ Para producción: programarlo una vez por semana, igual que los backups.
 * **Simulador del asistente roto en Chrome y Edge recientes.** `scrollIntoView` ahora devuelve una Promise; el efecto la devolvía y React la tomaba como función de limpieza, así que la pantalla se rompía en el primer mensaje. Se corrigió y se agregó una regla de ESLint que prohíbe efectos `() => valor`.
 * **Catálogo de WhatsApp vacío** para negocios con inventario: solo leía las sugerencias de la IA. Ahora sale del catálogo público del inventario, con el precio y el stock reales.
 * **404 en inglés y sin página de error:** se agregaron las páginas "no existe", "error" y "error global" en español, sin detalles técnicos.
+
+---
+
+## 12. Auditoría nocturna (2026-12-01)
+
+**Acceso a la base de datos**
+* Postgres, Redis y la API solo escuchan en 127.0.0.1.
+* La app se conecta como `merchly_app`: sin superusuario y sujeta a RLS en todas las tablas de negocio.
+* Las 5 tablas sin RLS (`usuarios`, `organizaciones`, `invitaciones`, `refresh_tokens`, `restablecimientos_password`) son de autenticación y se usan antes de saber la organización. Todo el código las filtra por organización.
+* Todas las consultas escritas a mano usan parámetros. No hay SQL armado con texto del usuario.
+* **Nuevo:** en staging o producción el backend NO arranca si:
+  * la contraseña de la base es de ejemplo;
+  * la app se conecta como dueña de la base;
+  * la app y las migraciones usan el mismo rol;
+  * Redis no tiene contraseña;
+  * `APP_URL` no es https;
+  * hay orígenes CORS en http.
+
+**Secretos:** ni el repositorio ni el historial completo de git tienen claves, y ningún `.env` llegó nunca a git.
+**Logs:** se tapan los tokens que viajan en la URL (`hub.verify_token` de Meta, `token`, `code`, etc.).
+
+**Bugs encontrados y corregidos**
+
+| Bug | Corrección |
+|---|---|
+| El carácter nulo (`\u0000`) en cualquier texto daba **500**, y a veces cortaba la conexión (503 en el pedido siguiente) | Se rechaza con 422 en la entrada, antes de llegar a Postgres |
+| "Agregar a mi inventario" con clics simultáneos creaba **duplicados** (8 clics, 6 productos) | `SELECT … FOR UPDATE` sobre la sugerencia |
+| Doble clic en "Seguir con Google" la primera vez: **500** por el índice único | Se usa la cuenta que creó el otro pedido |
+| La dirección del webhook en `/atencion/canales` salía del encabezado `Host`, que se puede falsificar | Sale de `APP_URL` |
+
+**Probado sin hallazgos:**
+* salto del login con `x-middleware-subrequest` (CVE-2025-29927) y `Host` falso;
+* sesiones de usuarios desactivados, con el rol cambiado o con la contraseña restablecida (se cortan al instante);
+* invitaciones y links de restablecer usados dos veces a la vez.
+
+**Resultados:**
+* Datos extremos: 44 de 44.
+* Recorrido: 84 de 84.
+* Ataques: 39 de 39 y 88 de 88.
+* Ataque de siempre: 48 de 51. La tercera falla es el límite de pedidos acumulado por las corridas seguidas (aislado da 422).

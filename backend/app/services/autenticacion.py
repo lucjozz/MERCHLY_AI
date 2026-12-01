@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -236,7 +237,14 @@ async def usuario_desde_google(
                 token_version=0,
             )
             db_session.add(usuario)
-        await db_session.commit()
+        try:
+            await db_session.commit()
+        except IntegrityError:
+            # Doble clic en "Seguir con Google": el otro pedido ya creó la cuenta. Se usa esa (sin 500).
+            await db_session.rollback()
+            usuario = (await db_session.execute(select(Usuario).where(Usuario.google_sub == google_sub))).scalar_one_or_none()
+            if usuario is None:
+                return None
 
     if not usuario.activo or usuario.eliminado_en is not None:
         return None

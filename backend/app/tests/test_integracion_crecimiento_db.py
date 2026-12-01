@@ -122,3 +122,23 @@ async def test_referidos(orgs, fabrica) -> None:
             c.execute("UPDATE organizaciones SET referida_por = id WHERE id = %s", (orgs[2],))  # no se refiere a sí misma
     async with await _sesion(fabrica, orgs[0]) as s:
         assert (await crecimiento.referidos(s, orgs[0]))["negocios_sumados"] == 1
+
+
+async def test_agregar_a_inventario_con_clics_simultaneos_crea_uno_solo(orgs, fabrica) -> None:
+    import asyncio
+
+    org = orgs[2]
+    with psycopg.connect(URLS[0], autocommit=True) as c:
+        aprobado = _candidato(c, org, estado="en_catalogo")
+
+    async def clic():
+        async with await _sesion(fabrica, org) as s:
+            try:
+                await crecimiento.desde_candidato(s, org, aprobado, Decimal("6.96"))
+                await s.commit()
+                return "creado"
+            except crecimiento.YaEnInventarioError:
+                return "repetido"
+
+    resultados = await asyncio.gather(*[clic() for _ in range(6)])
+    assert resultados.count("creado") == 1 and resultados.count("repetido") == 5
