@@ -17,7 +17,7 @@ FIN_DATOS = "DATOS>>>"
 
 # Caracteres de control (salvo salto de línea y tab) y separadores raros
 # que se usan para esconder instrucciones.
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏ -‮⁦-⁩]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
 
 
 def limpiar_dato(texto: object, maximo: int = 500) -> str:
