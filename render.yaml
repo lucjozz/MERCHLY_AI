@@ -65,6 +65,17 @@ services:
         sync: false
       - key: EMAIL_REMITENTE
         sync: false
+      # Canales de Meta (WhatsApp, Instagram, Messenger). Sin estas dos, POST /webhooks/meta responde 401.
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_VERIFY_TOKEN
+        sync: false
+      # Yango (cotización de envíos). Opcional: sin esto se usan las tarifas por zona.
+      - key: YANGO_API_URL
+        value: https://b2b.taxi.yandex.net/b2b/cargo/integration/v2  # confirmar con Yango Bolivia
+      # Fuente del dólar oficial del BCB (opcional; tiene valor por defecto en el código).
+      - key: TIPO_CAMBIO_URL
+        value: https://apibcb.cucu.bo/api/v1/tc/oficial
 
   - type: web
     name: merchly-web

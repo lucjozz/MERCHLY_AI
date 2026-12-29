@@ -4,10 +4,10 @@
 
 title: Roadmap General de Merchly AI (AICOS)
 document: ROADMAP
-version: 1.0.0
+version: 1.1.0
 status: Aprobado
 owner: CEO & CTO
-last_updated: 2026-07-26
+last_updated: 2026-12-16
 next_review: 2027-01-26
 related:
 
@@ -36,13 +36,15 @@ Conforme a `docs/003-CEO/03-Criterios-de-Exito-Fase0.md`, el cierre de cada fase
 |---|---|---|
 | 0 | Fundación | Cerrada |
 | 1 | Infraestructura | Cerrada |
-| 2 | Núcleo de Plataforma | No iniciada |
-| 3 | Agentes IA | No iniciada |
-| 4 | Automatización | No iniciada |
-| 5 | Motor de Marketing | No iniciada |
-| 6 | Analítica | No iniciada |
-| 7 | Escalabilidad | No iniciada |
+| 2 | Núcleo de Plataforma | Construido (API, frontend, autenticación, multi-negocio); falta operar la tienda propia |
+| 3 | Agentes IA | Mayormente hecha (6 agentes y sub-agentes, incl. atención al cliente) |
+| 4 | Automatización | No iniciada (no hay flujos n8n) |
+| 5 | Motor de Marketing | Parcial: genera contenido y campañas; no publica ni gasta (decisión deliberada) |
+| 6 | Analítica | Básica |
+| 7 | Escalabilidad | Adelantada de hecho (multi-negocio con planes); pendiente de decisión explícita del CEO |
 | 8 | Empresa Autónoma | No iniciada |
+
+*Estado actualizado el 2026-12-16 a partir del código y de `memory/DECISIONS.md` (DEC-031 a DEC-042). Los criterios de cierre detallados de cada fase siguen siendo los de las secciones siguientes; esta tabla refleja lo construido, no un cierre formal.*
 
 ---
 

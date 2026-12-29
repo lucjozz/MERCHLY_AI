@@ -4,6 +4,43 @@ Todas las entradas relevantes de este proyecto se documentan en este archivo, en
 
 ---
 
+## [1.5.0-beta] - 2026-12-03
+
+### feat
+- **Funciones para Bolivia (DEC-038):** calculadora de costo real de importación (FOB, flete, CIF, gravamen, IVA), dólar oficial del BCB automático, calendario de temporadas bolivianas y campañas con tono local.
+- **Inventario y catálogo (DEC-039):** inventario privado con fotos, catálogo público sin datos internos, importación desde Excel/CSV, PDF, Word y fotos (siempre con vista previa), y catálogo diseñado (PDF, historia y post).
+- **Agente de Atención al Cliente (DEC-039):** orquestador con 5 sub-agentes (Catálogo/Stock, Envíos, Venta, Conversación, Derivar a una persona), simulador de chat, pedidos, QR de pago y notificaciones. Los precios, el stock y los montos los calcula el código; el pago solo lo confirma una persona.
+- **Dos pasos y retención de datos (DEC-040):** 2FA TOTP con códigos de respaldo, re-verificación para acciones sensibles y política de retención.
+- **Confianza, principiantes, referidos y tendencias (DEC-041):** plan de compra, ranking anónimo de tendencias con k-anonimato ≥ 3, referidos.
+- **Sub-agentes y canales (DEC-042):** Visión (foto del comprador), WhatsApp Cloud API, Messenger e Instagram con webhook firmado, e integración de cotización Yango.
+- Huella de fotos (migración `202612030001`).
+
+### chore
+- `render.yaml` declara ahora `META_APP_SECRET`, `META_VERIFY_TOKEN`, `YANGO_API_URL`, `TIPO_CAMBIO_URL` y `EMAIL_REMITENTE`. Sin las de Meta el webhook responde 401.
+- `backend/.env.example` documenta `TIPO_CAMBIO_URL`.
+- Se agrega `SECURITY.md` (cómo reportar vulnerabilidades).
+
+### fix
+- `seguridad_llm.py`: la regex que limpia caracteres de control usaba caracteres invisibles literales; ahora usa escapes `\u200b-\u200f`, `\u2028-\u202e`, `\u2066-\u2069` (comportamiento idéntico, verificado sobre todo el rango BMP inicial). Elimina el hallazgo B613 de bandit.
+
+### docs
+- Se sincronizan README, ROADMAP, `memory/*`, la referencia de endpoints (ahora con las 78 operaciones, generada del código) y el esquema de base de datos (22 tablas, con RLS y permisos reales).
+
+### test
+- Con PostgreSQL y Redis reales: 564 casos pasan, 0 omitidos. Migraciones verificadas con `upgrade head`, `downgrade base`, `upgrade head`.
+
+## [1.4.0-alpha] - 2026-11-24
+
+### security
+- **Endurecimiento para lanzamiento (DEC-031, DEC-032):** una auditoría de 37 pruebas encontró 25 fallas; se resolvieron con multi-tenancy (`organizacion_id` + Row-Level Security `FORCE`), rol de aplicación sin privilegios, JWT de 15 minutos con refresh token rotativo y detección de robo, BFF en Next.js con cookies HttpOnly, rate limiting en Redis, Docker sin root con puertos solo en 127.0.0.1, dependencias sin vulnerabilidades conocidas y CI.
+
+### feat
+- IA real según plan (DEC-033), perfil del negocio, campañas con historial, invitaciones y roles, recuperación de contraseña, bitácora de auditoría append-only, login con Google, dólar del BCB y blueprint de Render (DEC-034 a DEC-037).
+- Rediseño visual del frontend (mismos colores, lenguaje más simple).
+
+### fix
+- La pantalla de detalle de producto había sido pisada por un commit posterior; se restaura.
+
 ## [1.3.0-alpha] - 2026-09-02
 
 ### fix

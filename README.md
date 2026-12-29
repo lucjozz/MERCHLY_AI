@@ -323,24 +323,27 @@ Instrucciones más detalladas del entorno de desarrollo: `docs/002-CTO/06-Entorn
 ## Versión
 
 ```
-1.2 Alpha
+1.5.0-beta
 ```
 
 ## Fase actual
 
 ```
-Infraestructura (Fase 1, cerrada); funcionalidad de agentes ya adelantada desde Fase 2-3
+Beta cerrada técnicamente lista; faltan cuentas externas y decisiones de negocio para lanzar (ver docs/013-Seguridad/05)
 ```
 
 ## Estado de desarrollo
 
 ```
-Backend funcionando: FastAPI + PostgreSQL/pgvector + Redis vía Docker
-Compose. Tres agentes implementados: Investigador de Producto (con
-proveedor real Gemini), Analítica Básica (agregación de solo lectura,
-sin IA) y Marketing (proveedor simulado, ChatGPT real pendiente).
-Backend documentado en docs/004-Backend, incluyendo el patrón de 6
-pasos para agregar el próximo agente.
+Plataforma SaaS multi-negocio funcional. Backend FastAPI (78
+operaciones, 22 tablas, 15 migraciones) con aislamiento por negocio
+mediante Row-Level Security; frontend Next.js con BFF; 2FA, auditoría y
+retención de datos. Agentes: Investigador de Producto (Gemini),
+Analítica Básica, Marketing (+ Catálogo), Atención al Cliente
+(orquestador + 5 sub-agentes), Visión e Importador. Canales de WhatsApp,
+Instagram y Messenger y cotización Yango listos en código, pendientes de
+credenciales. 564 tests en verde contra PostgreSQL y Redis reales.
+Sin pasarela de pagos todavía (beta gratuita).
 ```
 
 Ver `memory/CURRENT_STATE.md` para el detalle completo por área.
@@ -407,7 +410,7 @@ README.md
 
 Versión:
 
-1.1.0
+1.2.0
 
 Idioma:
 
@@ -415,4 +418,4 @@ Español
 
 Última actualización:
 
-2026-08-03
+2026-12-16
