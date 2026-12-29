@@ -4,10 +4,10 @@
 
 title: Esquema de Base de Datos — Fase 1
 document: 006-02
-version: 1.0.0
+version: 1.1.0
 status: Aprobado
 owner: CTO
-last_updated: 2026-09-02
+last_updated: 2026-12-16
 next_review: 2027-03-02
 related:
 
@@ -178,6 +178,88 @@ Nuevo valor `en_revision`: `CHECK (estado IN ('candidato','en_revision','en_cata
 
 ---
 
+# 5. Esquema completo actual (generado de la base migrada)
+
+Generado el 2026-12-16 aplicando las 15 migraciones sobre PostgreSQL 16 y leyendo el catálogo del sistema. Son **22 tablas**; **17 tienen RLS con `FORCE`**. Las 5 sin RLS (`usuarios`, `organizaciones`, `invitaciones`, `refresh_tokens`, `restablecimientos_password`) son de autenticación y se consultan antes de conocer la organización (ver `docs/013-Seguridad/04` y `09`).
+
+`?` junto al tipo = admite NULL. *Permisos* = lo que puede hacer el rol `merchly_app` (el del backend); nunca `DELETE` salvo en `inventario_fotos`.
+
+| Tabla | RLS forzado | Permisos de la app |
+|---|---|---|
+| `atencion_config` | sí | INSERT, SELECT, UPDATE |
+| `campanas` | sí | INSERT, SELECT, UPDATE |
+| `canales_conectados` | sí | INSERT, SELECT, UPDATE |
+| `conversaciones` | sí | INSERT, SELECT, UPDATE |
+| `decision_context` | sí | INSERT, SELECT |
+| `decision_evidence` | sí | INSERT, SELECT |
+| `decision_outcomes` | sí | INSERT, SELECT |
+| `decision_records` | sí | INSERT, SELECT |
+| `eventos_auditoria` | sí | INSERT, SELECT |
+| `inventario_fotos` | sí | DELETE, INSERT, SELECT, UPDATE |
+| `inventario_productos` | sí | INSERT, SELECT, UPDATE |
+| `invitaciones` | no | INSERT, SELECT, UPDATE |
+| `mensajes` | sí | INSERT, SELECT |
+| `notificaciones` | sí | INSERT, SELECT, UPDATE |
+| `organizaciones` | no | INSERT, SELECT, UPDATE |
+| `pedidos` | sí | INSERT, SELECT, UPDATE |
+| `productos_candidatos` | sí | INSERT, SELECT, UPDATE |
+| `qr_pagos` | sí | INSERT, SELECT, UPDATE |
+| `refresh_tokens` | no | INSERT, SELECT, UPDATE |
+| `restablecimientos_password` | no | INSERT, SELECT, UPDATE |
+| `usuarios` | no | INSERT, SELECT, UPDATE |
+| `zonas_envio` | sí | INSERT, SELECT, UPDATE |
+
+## Columnas por tabla
+
+**`atencion_config`** — id uuid, organizacion_id uuid, encendido boolean, completar_ventas boolean, presentacion character varying(300)?, info_negocio text?, minutos_reserva integer, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, origen_lat numeric(9,6)?, origen_lon numeric(9,6)?
+
+**`campanas`** — id uuid, organizacion_id uuid, creado_por uuid, titulo character varying(150), productos_candidato_ids jsonb, canales jsonb, tono character varying(20), idioma character varying(2), modelo character varying(80)?, contenido jsonb, editada boolean, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`canales_conectados`** — id uuid, organizacion_id uuid, canal character varying(20), identificador character varying(64), nombre character varying(120)?, token_cifrado text, activo boolean, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`conversaciones`** — id uuid, organizacion_id uuid, canal character varying(20), contacto character varying(120), nombre_contacto character varying(120)?, atendida_por character varying(10), ultimo_mensaje_en timestamp with time zone?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`decision_context`** — id uuid, decision_id uuid, context_data jsonb, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid
+
+**`decision_evidence`** — id uuid, decision_id uuid, source_type character varying(50), source_url character varying(500)?, source_title character varying(255)?, evidence text, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid
+
+**`decision_outcomes`** — id uuid, decision_id uuid, outcome_type character varying(50), outcome_data jsonb, measured_at timestamp with time zone, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid
+
+**`decision_records`** — id uuid, decision_type character varying(50), entity_type character varying(50), entity_id uuid, action character varying(20), user_id character varying(120), reason text, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid
+
+**`eventos_auditoria`** — id uuid, organizacion_id uuid?, usuario_id uuid?, accion character varying(50), objetivo_tipo character varying(30)?, objetivo_id uuid?, detalle jsonb, ip character varying(64)?, user_agent character varying(200)?, creado_en timestamp with time zone
+
+**`inventario_fotos`** — id uuid, organizacion_id uuid, producto_id uuid, orden integer, tipo character varying(20), tamano integer, contenido bytea, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, huella bigint?
+
+**`inventario_productos`** — id uuid, organizacion_id uuid, nombre character varying(200), descripcion text?, especificaciones jsonb, precio_venta numeric(12,2)?, publicado boolean, sku character varying(60)?, costo_unitario numeric(12,2)?, gastos_unitarios numeric(12,2)?, proveedor character varying(200)?, notas_internas text?, stock integer, stock_reservado integer, origen character varying(20), producto_candidato_id uuid?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`invitaciones`** — id uuid, organizacion_id uuid, email character varying(255), rol character varying(30), token_hash character varying(64), expira_en timestamp with time zone, aceptada_en timestamp with time zone?, revocada_en timestamp with time zone?, creado_por uuid, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`mensajes`** — id uuid, organizacion_id uuid, conversacion_id uuid, rol character varying(10), texto text, adjuntos jsonb, simulado boolean, creado_en timestamp with time zone
+
+**`notificaciones`** — id uuid, organizacion_id uuid, tipo character varying(30), titulo character varying(150), cuerpo character varying(500)?, pedido_id uuid?, conversacion_id uuid?, leida_en timestamp with time zone?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`organizaciones`** — id uuid, nombre character varying(120), activo boolean, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, plan character varying(20), pais character varying(2), rubro character varying(120)?, presupuesto_mensual numeric(12,2)?, moneda character varying(3), tipo_cambio numeric(10,4)?, costo_envio_unitario_usd numeric(10,2), impuestos_importacion_pct numeric(5,2), onboarding_completo boolean, codigo_referido character varying(20)?, referida_por uuid?
+
+**`pedidos`** — id uuid, organizacion_id uuid, conversacion_id uuid?, estado character varying(20), items jsonb, subtotal numeric(12,2), zona_envio character varying(80)?, costo_envio numeric(10,2), total numeric(12,2), nombre_comprador character varying(120)?, direccion character varying(300)?, qr_id uuid?, reservado_hasta timestamp with time zone?, stock_reservado boolean, decidido_por uuid?, decidido_en timestamp with time zone?, simulado boolean, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`productos_candidatos`** — id uuid, nombre_producto character varying(255), categoria character varying(120), mercado_objetivo character varying(2), precio_estimado_proveedor numeric(12,2)?, precio_sugerido_venta numeric(12,2)?, nivel_demanda_estimado character varying(10), nivel_competencia_estimado character varying(10), fuentes_evidencia jsonb, riesgos_identificados jsonb, estado character varying(20), investigacion_id uuid, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid
+
+**`qr_pagos`** — id uuid, organizacion_id uuid, etiqueta character varying(80), tipo character varying(20), tamano integer, contenido bytea, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`refresh_tokens`** — id uuid, usuario_id uuid, token_hash character varying(64), familia uuid, expira_en timestamp with time zone, revocado_en timestamp with time zone?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, rotado_en timestamp with time zone?
+
+**`restablecimientos_password`** — id uuid, usuario_id uuid, token_hash character varying(64), expira_en timestamp with time zone, usado_en timestamp with time zone?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+**`usuarios`** — id uuid, email character varying(255), password_hash character varying(255)?, nombre character varying(120), rol character varying(30), activo boolean, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?, organizacion_id uuid, google_sub character varying(255)?, token_version integer, totp_secreto text?, totp_pendiente text?, totp_activado boolean, totp_ultimo_paso bigint?, codigos_respaldo jsonb
+
+**`zonas_envio`** — id uuid, organizacion_id uuid, nombre character varying(80), precio numeric(10,2), notas character varying(200)?, creado_en timestamp with time zone, actualizado_en timestamp with time zone, eliminado_en timestamp with time zone?
+
+
+---
+
 # Resumen Ejecutivo para IA
+
+**(1.1.0, 2026-12-16) El esquema vigente tiene 22 tablas; ver la sección 5. El texto siguiente describe el esquema de Fase 1.**
 
 El esquema real de la base de datos hoy tiene dos grupos de tablas: `productos_candidatos` (resultados del Agente Investigador de Producto) y el grupo de decisiones humanas (`decision_records`, `decision_context`, `decision_evidence`, `decision_outcomes` — esta última sin uso todavía), que registra por qué un humano aprobó o descartó un producto candidato y ejecuta ese cambio de `estado` como efecto secundario, vía `POST /decisiones`. Todas usan UUID como clave primaria, timestamps estándar y borrado lógico. `productos_candidatos.estado` solo puede pasar a `en_catalogo` mediante ese mecanismo de aprobación humana. No existen todavía tablas para otros agentes ni columnas de embeddings; se agregan solo cuando haya un caso de uso concreto que las necesite.
