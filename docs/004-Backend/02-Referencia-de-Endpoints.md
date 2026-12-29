@@ -4,10 +4,10 @@
 
 title: Referencia de Endpoints
 document: 004-02
-version: 1.1.0
+version: 1.2.0
 status: Aprobado (1.0.0) — cambios de 1.1.0 pendientes de visto bueno del CTO (DEC-032)
 owner: CTO
-last_updated: 2026-11-23
+last_updated: 2026-12-16
 next_review: 2027-03-02
 related:
 
@@ -377,6 +377,97 @@ El frontend **no** llama a estos endpoints desde el navegador: pasa por el BFF d
 
 ---
 
+# 13. Mapa completo de endpoints (generado del código)
+
+Generado el 2026-12-16 a partir de la aplicación FastAPI y de las dependencias de cada ruta. Es la lista **autoritativa**: las secciones anteriores explican en detalle solo parte de estos endpoints; para el resto, el contrato es el código en `backend/app/api/` y los esquemas en `backend/app/schemas/`.
+
+Significado de *Acceso*: **todos los roles** = admin_principal, responsable_tecnico, responsable_negocio y usuario_operativo; **editores** = los que pueden modificar inventario y catálogo; **+ reautenticación** = además exige contraseña reciente o código 2FA (acciones sensibles). **Pública** significa sin sesión: los endpoints de `auth` se protegen con rate limiting, y `/webhooks/meta` con la firma HMAC `X-Hub-Signature-256`.
+
+Total: **78 operaciones**.
+
+| Método | Ruta | Grupo | Acceso |
+|---|---|---|---|
+| POST | `/agentes/analitica-basica` | agentes | todos los roles |
+| POST | `/agentes/investigador-producto` | agentes | decisión (admin, resp. técnico, resp. negocio) |
+| POST | `/agentes/marketing` | agentes | decisión (admin, resp. técnico, resp. negocio) |
+| GET | `/analitica/aciertos` | crecimiento | todos los roles |
+| GET | `/atencion/config` | atencion | todos los roles |
+| PUT | `/atencion/config` | atencion | editores + reautenticación |
+| GET | `/atencion/conversaciones` | atencion | todos los roles |
+| GET | `/atencion/conversaciones/{conversacion_id}` | atencion | todos los roles |
+| PATCH | `/atencion/conversaciones/{conversacion_id}` | atencion | todos los roles |
+| POST | `/atencion/conversaciones/{conversacion_id}/mensajes` | atencion | todos los roles |
+| GET | `/atencion/notificaciones` | atencion | todos los roles |
+| POST | `/atencion/notificaciones/leer` | atencion | todos los roles |
+| GET | `/atencion/pedidos` | atencion | todos los roles |
+| POST | `/atencion/pedidos/{pedido_id}/{accion}` | atencion | editores |
+| GET | `/atencion/qr` | atencion | todos los roles |
+| POST | `/atencion/qr` | atencion | editores + reautenticación |
+| DELETE | `/atencion/qr/{qr_id}` | atencion | editores + reautenticación |
+| GET | `/atencion/qr/{qr_id}/imagen` | atencion | todos los roles |
+| POST | `/atencion/simulador` | atencion | todos los roles |
+| GET | `/atencion/zonas` | atencion | todos los roles |
+| PUT | `/atencion/zonas` | atencion | editores |
+| GET | `/auditoria` | auditoria | solo admin_principal |
+| POST | `/auth/2fa/activar` | auth | sesión |
+| POST | `/auth/2fa/desactivar` | auth | sesión |
+| POST | `/auth/2fa/iniciar` | auth | sesión |
+| POST | `/auth/2fa/verificar` | auth | pública (o firma/clave propia) |
+| POST | `/auth/aceptar-invitacion` | auth | pública (o firma/clave propia) |
+| POST | `/auth/cerrar-todas-las-sesiones` | auth | sesión |
+| POST | `/auth/google` | auth | pública (o firma/clave propia) |
+| POST | `/auth/login` | auth | pública (o firma/clave propia) |
+| POST | `/auth/logout` | auth | sesión |
+| GET | `/auth/me` | auth | sesión |
+| POST | `/auth/olvide-password` | auth | pública (o firma/clave propia) |
+| POST | `/auth/reautenticar` | auth | sesión |
+| POST | `/auth/refresh` | auth | pública (o firma/clave propia) |
+| POST | `/auth/restablecer-password` | auth | pública (o firma/clave propia) |
+| GET | `/campanas` | campanas | todos los roles |
+| GET | `/campanas/{campana_id}` | campanas | todos los roles |
+| PATCH | `/campanas/{campana_id}` | campanas | editores |
+| DELETE | `/campanas/{campana_id}` | campanas | editores |
+| GET | `/canales` | canales | todos los roles |
+| POST | `/canales` | canales | borrado (admin, resp. negocio) + reautenticación |
+| DELETE | `/canales/{conexion_id}` | canales | borrado (admin, resp. negocio) + reautenticación |
+| POST | `/decisiones` | decisiones | decisión (admin, resp. técnico, resp. negocio) |
+| GET | `/decisiones/{decision_id}` | decisiones | todos los roles |
+| GET | `/health` | infra | pública (o firma/clave propia) |
+| GET | `/health/ready` | infra | pública (o firma/clave propia) |
+| GET | `/inventario` | inventario | todos los roles |
+| POST | `/inventario` | inventario | editores |
+| GET | `/inventario/catalogo-diseno` | inventario | todos los roles |
+| GET | `/inventario/catalogo-publico` | inventario | todos los roles |
+| POST | `/inventario/desde-candidato/{producto_candidato_id}` | crecimiento | borrado (admin, resp. negocio) |
+| GET | `/inventario/fotos/{foto_id}` | inventario | todos los roles |
+| POST | `/inventario/importar` | inventario | editores |
+| POST | `/inventario/importar/vista-previa` | inventario | editores |
+| GET | `/inventario/{producto_id}` | inventario | todos los roles |
+| PATCH | `/inventario/{producto_id}` | inventario | editores |
+| DELETE | `/inventario/{producto_id}` | inventario | editores |
+| POST | `/inventario/{producto_id}/fotos` | inventario | editores |
+| DELETE | `/inventario/{producto_id}/fotos/{foto_id}` | inventario | editores |
+| GET | `/organizacion` | organizacion | todos los roles |
+| PUT | `/organizacion/perfil` | organizacion | solo admin_principal |
+| GET | `/organizacion/primeros-pasos` | crecimiento | todos los roles |
+| GET | `/organizacion/referidos` | crecimiento | todos los roles |
+| GET | `/organizacion/uso` | organizacion | todos los roles |
+| GET | `/productos-candidatos` | productos-candidatos | todos los roles |
+| GET | `/productos-candidatos/{producto_id}` | productos-candidatos | todos los roles |
+| DELETE | `/productos-candidatos/{producto_id}` | productos-candidatos | borrado (admin, resp. negocio) |
+| GET | `/temporadas` | temporadas | todos los roles |
+| GET | `/tendencias` | crecimiento | todos los roles |
+| GET | `/tipo-cambio` | tipo-cambio | todos los roles |
+| GET | `/usuarios` | usuarios | solo admin_principal |
+| GET | `/usuarios/invitaciones` | usuarios | solo admin_principal |
+| POST | `/usuarios/invitaciones` | usuarios | solo admin_principal + reautenticación |
+| DELETE | `/usuarios/invitaciones/{invitacion_id}` | usuarios | solo admin_principal + reautenticación |
+| PATCH | `/usuarios/{miembro_id}` | usuarios | solo admin_principal + reautenticación |
+| GET | `/webhooks/meta` | webhooks | pública (o firma/clave propia) |
+| POST | `/webhooks/meta` | webhooks | pública (o firma/clave propia) |
+
+---
+
 # Resumen Ejecutivo para IA
 
-**(1.1.0)** El backend expone hoy 15 endpoints; todos exigen autenticación salvo health, login, refresh y Google, y todo dato está aislado por organización (RLS). Antes de 1.1.0 eran 9: `GET /health` (liveness), `GET /health/ready` (readiness), `POST /agentes/investigador-producto` (proveedor real Gemini + fallback simulado, persiste resultados), `POST /agentes/analitica-basica` (solo lectura, sin proveedor de IA), `POST /agentes/marketing` (proveedor simulado, no persiste nada), `POST /decisiones` y `GET /decisiones/{id}` (registro humano de decisiones; `approve`/`discard` cambian el `estado` de un producto candidato como efecto secundario — sin autenticación real todavía), y `GET /productos-candidatos` / `GET /productos-candidatos/{id}` (listado y consulta, solo lectura). Con esto, el flujo candidato → decisión humana → en_catalogo → marketing ya es end-to-end.
+**(1.2.0, 2026-12-16)** El backend expone hoy **78 operaciones** (ver sección 13); las cifras siguientes corresponden a 1.1.0. **(1.1.0)** El backend exponía 15 endpoints; todos exigen autenticación salvo health, login, refresh y Google, y todo dato está aislado por organización (RLS). Antes de 1.1.0 eran 9: `GET /health` (liveness), `GET /health/ready` (readiness), `POST /agentes/investigador-producto` (proveedor real Gemini + fallback simulado, persiste resultados), `POST /agentes/analitica-basica` (solo lectura, sin proveedor de IA), `POST /agentes/marketing` (proveedor simulado, no persiste nada), `POST /decisiones` y `GET /decisiones/{id}` (registro humano de decisiones; `approve`/`discard` cambian el `estado` de un producto candidato como efecto secundario — sin autenticación real todavía), y `GET /productos-candidatos` / `GET /productos-candidatos/{id}` (listado y consulta, solo lectura). Con esto, el flujo candidato → decisión humana → en_catalogo → marketing ya es end-to-end.
