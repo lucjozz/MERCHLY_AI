@@ -43,12 +43,12 @@ docs/004-Backend
 
 Versión:
 
-1.2 Alpha
+1.5.0-beta
 
 
 Estado:
 
-Fundación e Infraestructura cerradas. Tres agentes implementados: Investigador de Producto (con Gemini real), Analítica Básica (agregación pura, sin proveedor de IA) y Marketing (proveedor simulado, ChatGPT real pendiente). Backend documentado (docs/004-Backend).
+Fundación e Infraestructura cerradas; plataforma multi-negocio funcional (ver memory/CURRENT_STATE.md, que es la fuente actualizada). Seis agentes y sub-agentes; los primeros tres fueron: Investigador de Producto (con Gemini real), Analítica Básica (agregación pura, sin proveedor de IA) y Marketing (proveedor simulado, ChatGPT real pendiente). Backend documentado (docs/004-Backend).
 
 
 Fase:
@@ -154,7 +154,7 @@ Contenido:
 - Agente Investigador de Producto: validación, proveedor Gemini real + simulado (fallback automático), reintentos, persistencia
 - Agente de Analítica Básica: validación, agregación en Python sobre datos ya persistidos, sin escritura
 - Agente de Marketing: validación de producto en estado 'en_catalogo', proveedor simulado, reintentos, distribución de presupuesto uniforme, sin persistencia
-- 57 tests automatizados, todos en verde
+- 564 tests automatizados, todos en verde (con PostgreSQL y Redis reales)
 
 
 ---
@@ -196,4 +196,4 @@ memory/DECISIONS.md
 
 # Última actualización
 
-2026-08-11
+2026-12-16

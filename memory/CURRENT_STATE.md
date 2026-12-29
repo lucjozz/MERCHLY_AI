@@ -2,19 +2,19 @@
 
 Fecha:
 
-2026-11-23
+2026-12-16
 
 
 # Estado del Proyecto
 
 Fase:
 
-Infraestructura (Fase 1, cerrada); funcionalidad de agentes ya adelantada desde Fase 2-3
+Beta técnicamente lista; Fase 2-3 en gran parte construidas, Fase 7 (multi-negocio) adelantada de hecho
 
 
 Versión:
 
-1.4 Alpha (endurecimiento de seguridad para lanzamiento)
+1.5.0-beta (revisión completa del 2026-12-16: 564 tests en verde con Postgres y Redis reales, 78 endpoints, 22 tablas, 15 migraciones)
 
 
 ---
@@ -196,31 +196,33 @@ Segundo agente del proyecto, implementado de punta a punta: contrato técnico ap
 
 # Pendientes críticos identificados
 
-Ver docs/013-Seguridad/05-Pendientes-para-Lanzar.md. Los principales: visto bueno del CTO a 013-04, rotar la contraseña del admin, elegir hosting y dominio (Fase 2: HTTPS, Cloudflare, backups, monitoreo) y crear el Client ID de Google.
+Ver `docs/013-Seguridad/05-Pendientes-para-Lanzar.md` y `memory/NEXT_STEPS.md`. Resumen: rotar la contraseña del admin, visto bueno del CTO a DEC-032 a DEC-042, subir a GitHub y hacer correr el CI (nunca corrió), hosting y dominio, Cloudflare, backups externos, monitoreo, cuentas de Meta y Yango, clave de OpenAI, Resend, abogado para términos y privacidad, y decisión de pasarela de pagos y precios de planes.
 
 ---
 
 # Próxima fase
 
-Fase 1 de seguridad pendiente de producto: gestión de usuarios (invitar, desactivar, cambiar rol), bitácora de auditoría y botón "Continuar con Google". Después, Fase 2 (hosting).
+Lanzamiento de beta cerrada: cerrar lo operativo (hosting, Cloudflare, backups, monitoreo) y conectar canales y credenciales reales.
 
 ---
 
 # Última acción realizada
 
-2026-11-23: auditoría de seguridad (37 pruebas, 25 fallas) y endurecimiento completo para lanzamiento (DEC-032): multi-tenancy con RLS, BFF con cookies HttpOnly, refresh tokens, rate limiting, Docker endurecido, dependencias sin vulnerabilidades, CI. Rediseño visual del frontend (mismos colores, lenguaje simple). Bug corregido: la pantalla de detalle de producto había sido pisada en 15e42ad.
+2026-12-16: revisión completa del proyecto. Verificado con Postgres 16 + pgvector + Redis: 564 tests pasan (0 omitidos), migraciones reversibles, pip-audit y bandit limpios, tsc/eslint/tests del frontend limpios. Se completó `render.yaml` (variables de Meta, Yango y tipo de cambio), se corrigió la regex de `seguridad_llm.py`, se agregó `SECURITY.md` y se sincronizó la documentación (CHANGELOG, README, ROADMAP, memory, referencia de endpoints y esquema de BD).
 
 ---
 
 # Próxima acción
 
-El CTO revisa docs/013-Seguridad/04 y DEC-032. Daniel rota su contraseña con `docker compose exec backend python -m scripts.seed_admin --rotar` y sube los commits.
+Daniel decide los puntos de `memory/NEXT_STEPS.md` (licencia, estilo de código, 2FA obligatorio, Fase 7, pasarela y planes); luego subir a GitHub y verificar el CI.
 
 ---
 
 # Bloqueos
 
-Ninguno.
+Cuentas externas pendientes (Meta, Yango, OpenAI, Resend, hosting, dominio). No hay bloqueos de código.
+
+---
 
 ## Funciones diferenciales para Bolivia (DEC-038)
 

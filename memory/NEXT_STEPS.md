@@ -1,77 +1,50 @@
 # MERCHLY AI NEXT STEPS
 
+Última actualización: 2026-12-16 (reescrito: la versión anterior describía el proyecto de agosto).
 
 ## Prioridad actual
 
-Aprobar el diseño de docs/013-Seguridad (DEC-031, Contrato en Diseño) e implementarlo: tabla `usuarios`, JWT, y proteger los 4 endpoints de acción (agentes + decisiones). Hasta que esto se implemente, `POST /decisiones` sigue aceptando `user_id` como texto libre sin validar. En paralelo, sigue pendiente elegir entre: (a) integrar el proveedor real de ChatGPT para el Agente de Marketing, o (b) especificar un cuarto agente (SEO o atención al cliente).
-
-
----
-
-# Próximas tareas
-
-
-## 1
-
-Integrar ChatGPT real para el Agente de Marketing:
-
-- Documentar el prompt en docs/010-Prompts antes del código (mismo orden ya usado con Gemini para el Investigador de Producto).
-- Implementar ProveedorMarketingChatGPT en backend/app/services/proveedores/, con tests usando un cliente mockeado.
-- La verificación final contra la API real de OpenAI corresponde al usuario (no se puede hacer desde este entorno de ejecución, sin acceso de red a proveedores externos).
-
+Llegar a una **beta cerrada pública**. El código está listo y verificado (564 tests en verde con Postgres y Redis reales). Lo que falta son decisiones de Daniel, cuentas externas y trabajo operativo.
 
 ---
 
-## 2
+## A. Decisiones que le tocan a Daniel
 
-Elegir y especificar el cuarto agente:
+1. **Licencia.** El repositorio no tiene `LICENSE` (archivo vacío). Elegir entre propietaria ("todos los derechos reservados") o una abierta. Hasta entonces, no abrir el repositorio.
+2. **Estilo de código.** Hoy `black` reformatearía 146 de 176 archivos y `ruff` completo da 1.902 avisos (el CI solo exige las reglas S y F). Elegir: (a) un único commit de formato con black + isort + ruff --fix, o (b) relajar la configuración a lo que realmente se exige.
+3. **2FA obligatorio para administradores.** Decidir si es obligatorio o opcional en la beta.
+4. **Fase 7 adelantada.** El producto ya es multi-negocio con planes. El roadmap exige una decisión explícita del CEO: registrarla (DEC-043).
+5. **Versión única.** Se propone `1.5.0-beta` para todo (backend `app_version`, frontend `package.json`, docs). Hoy: backend 0.2.0, frontend 0.1.0.
+6. **Pasarela de pagos, montos de los planes y premio de referidos.** Sin esto no hay cobro.
+7. **Visto bueno del CTO** a DEC-032 a DEC-042 (todas figuran como pendientes).
 
-- Candidatos, según docs/007-Agentes/04-Registro-de-Agentes.md: SEO, atención al cliente (primer nivel).
-- Seguir los 6 pasos documentados en docs/004-Backend/03-Patron-para-Agregar-un-Agente-Nuevo.md.
+## B. Cuentas y operación (requieren a una persona)
 
+- Rotar la contraseña del admin (se expuso en un chat): `docker compose exec backend python -m scripts.seed_admin --rotar`.
+- GitHub: subir el repositorio, activar secret scanning, push protection y branch protection, y **confirmar que el CI corre en verde** (nunca corrió).
+- Hosting y dominio; Cloudflare (WAF, SSL strict, origen cerrado).
+- Backups a un bucket externo y probar la restauración (`ops/`).
+- Monitoreo (UptimeRobot o Better Stack, Sentry) y topes de gasto en OpenAI y Gemini.
+- **Meta:** app verificada, permisos `whatsapp_business_messaging`, `pages_messaging`, `instagram_manage_messages`; cargar `META_APP_SECRET` y `META_VERIFY_TOKEN` en Render.
+- **Yango Bolivia:** credenciales y confirmar la URL de la API.
+- Clave de OpenAI, Resend (email), número de WhatsApp de soporte, Client ID de Google (probar con cuenta real).
+- Abogado: términos y privacidad (hoy son borradores).
 
----
+## C. Trabajo de código pendiente
 
-## 3
-
-Evaluar si retomar el Agente de Contenido:
-
-- Su contrato técnico se redactó pero fue descartado cuando el proyecto avanzó con Analítica Básica en su lugar (dos sesiones en paralelo, ver DEC-026/DEC-027).
-- Si sigue siendo prioritario para el negocio, requiere una nueva decisión explícita y volver a redactar su contrato (el original ya no está en el repo).
-
-
----
-
-## 4
-
-Evaluar docs/005-Frontend:
-
-- A diferencia de 004-Backend (documentado después del código, por necesidad), conviene decidir si documentar el frontend antes de escribir su primera línea de código.
-
-
----
-
-## 5
-
-Resuelto (ver DEC-030): `POST /decisiones` ya permite cambiar el estado de un producto candidato (candidato → en_catalogo / descartado), y `GET /productos-candidatos` / `GET /productos-candidatos/{id}` ya permiten listar y consultar productos individuales. Pendiente derivado de esto: `user_id` en `POST /decisiones` sigue siendo texto libre sin autenticación real — requiere 013-Seguridad para cerrarse del todo.
-
-## 6
-
-Implementar 013-Seguridad (ver DEC-031 — el diseño ya está completo, falta el código):
-
-- Orden fijo definido en docs/013-Seguridad/03-Alcance-y-Plan-de-Migracion.md sección 3.4: tabla `usuarios` + migración → seed del usuario admin_principal (Lucas) → `POST /auth/login` + `GET /auth/me` → dependencia `usuario_actual` → aplicar a los 4 endpoints de acción (quitando `user_id` del body de `POST /decisiones`) → actualizar 004-Backend/02-Referencia-de-Endpoints.md → tests.
-- Requiere aprobación final del CTO sobre los detalles técnicos del documento antes de arrancar (README.md del volumen, "Estado de Aprobación").
-
-## 7
-
-Evaluar si usar `decision_outcomes`:
-
-- La tabla existe (migración `202608260001`) pero ningún endpoint la escribe ni la lee todavía.
-- Pensada para medir después si una decisión (ej. aprobar un producto) funcionó o no — relevante recién cuando haya datos de ventas/tráfico reales.
-
+1. Integrar la pasarela de pagos (depende de A6).
+2. Prueba de carga (k6) cuando exista hosting.
+3. Cola persistente para los webhooks de Meta (hoy `asyncio.create_task`: un mensaje aceptado puede perderse si el proceso se reinicia). Aceptable para beta.
+4. Autoalojar las fuentes Geist (`next/font/local`): el build hoy depende de Google Fonts.
+5. Documentar el frontend (`docs/005-Frontend` está vacío) y los volúmenes vacíos 008, 009, 011, 012, 014 a 020.
+6. Confirmar qué muestra la pantalla `/automatizacion`: no hay ningún flujo n8n implementado.
+7. Avisos menores: `Image.getdata()` en `services/huella.py` (se elimina en Pillow 14) y corrutinas "never awaited" en algunos tests de seguridad.
 
 ---
 
-# Objetivo siguiente etapa
+## Ya resuelto (no repetir)
 
-Con tres agentes funcionando (uno con IA real, uno sin IA, uno con IA simulada) y el sistema de Decisiones ya operativo y corregido (DEC-030), el flujo candidato → decisión humana → en_catalogo → marketing es end-to-end por primera vez. El cuello de botella real ahora es la falta de autenticación real (013-Seguridad) y, en paralelo, decidir el cuarto agente o cerrar ChatGPT para Marketing.
+- Implementación de 013-Seguridad (multi-tenancy, RLS, JWT, 2FA, auditoría): DEC-031, DEC-032, DEC-040.
+- Proveedor real de OpenAI para Marketing (DEC-033).
+- Agente de Atención al Cliente y sub-agentes (DEC-039, DEC-042).
+- `render.yaml` con las variables de Meta, Yango y tipo de cambio, `SECURITY.md`, regex de `seguridad_llm.py` y sincronización de documentación (2026-12-16).
